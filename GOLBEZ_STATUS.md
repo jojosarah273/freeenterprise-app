@@ -106,3 +106,34 @@ Tested the **artefact's own bundled engine**, extracted from the APK, not the re
 
 Verdict: worth testing. The ROMs are equivalent to the canonical build in every region
 that determines character appearance.
+
+## 9. Upstream fix 78e5323, bundled as 0.1.26-dev.golbez.16
+
+The fork's commit `78e5323` ("Fix Golbez NPC field sprite and remove White magic menu
+entry") addresses exactly the two issues that survived every earlier round. What it
+changes, and what the app bundle now carries:
+
+| patch | address | vanilla | now | purpose |
+|---|---|---|---|---|
+| `job_0d_spellset_white` | `0x09FE04` | `0A` | `FF` | clears job 0x0D's white spellset link |
+| `job_0d_menu_white` | `0x0A7FC9` | `0A` | `FF` | removes White from job 0x0D's menu |
+| `actor_family_golbez` | `0x108A64` | — | `0D FF` | actor 0x13's dynamic field sprite uses job 0x0D |
+
+plus `FreeEnt/scripts/characters.f4c`: actor 0x13's playable job switched from
+`#job.Golbez` to `#job.Fusoya`. The lock grew a `patches` list (small non-blob writes)
+and the verifier checks them.
+
+**Audit of the shipped APK** (engine extracted from the APK, not the repo):
+
+* every key file matches fork `78e5323` — `golbez_lock.py`, `characters.f4c`,
+  `LOCKED_MANIFEST.json`, `charitem_G.bin`, `battle_sheet_G.bin`,
+  `standing_characters.bin`; manifests parse equal and declare all three patches;
+* generating from the APK's own engine, in three configurations (duo, solo, mixed):
+  **3/3 patches applied, the fork's verifier PASS, 7/7 sprite regions equal to the
+  canonical ROM**;
+* `versionCode` 70 > 69, so `SeedEngine.ensureExtracted` wipes and re-extracts the
+  engine rather than keeping the stale one on the phone.
+
+Note for the record: the White entry lives at `0x0A7FC9` (job command table) — not in
+any of the candidate tables I had guessed at (`0x06FF4x`), which is why that change was
+not shipped blind.

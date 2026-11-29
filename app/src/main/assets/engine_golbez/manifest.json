@@ -4,7 +4,7 @@
   "version": "4.6.0",
   "fork": "open",
   "upstream": "https://github.com/jojosarah273/FreeEnterprise4-Golbez",
-  "upstream_commit": "27e8b9ace866268044c87bcbc8321365cd1aca03",
+  "upstream_commit": "78e5323a20148fd702b2e8d1988aa3a461dfd1dd",
   "replaces": "FuSoYa with a playable Golbez (locked surface, see GOLBEZ_LOCKED_SPEC.md)",
-  "adds": "Tmintier (minimum chest item quality), ported from 4.7.0.Gale"
+  "adds": "Tmintier (chest item quality floor), NPC field sprite fix, White removed from the job menu"
 }
