@@ -137,3 +137,30 @@ and the verifier checks them.
 Note for the record: the White entry lives at `0x0A7FC9` (job command table) — not in
 any of the candidate tables I had guessed at (`0x06FF4x`), which is why that change was
 not shipped blind.
+
+## 10. "Invalid key size" - the embedded-report key
+
+Symptom: generation fails with `ValueError: Invalid key size` from pyaes.
+
+Cause: `FE_EMBEDDED_REPORT_KEY` was read straight from the environment by
+`FreeEnt/rescript.py` and passed to `pyaes.AESModeOfOperationCTR`, which only accepts
+16, 24 or 32 byte keys. Any other value in the shell - a short string left over from a
+test, for instance - aborts generation with a message that names neither the variable
+nor the real problem. `generator.py` had the same read (it fell back to a default only
+when the variable was *unset*, so a bad value still failed).
+
+Fix: a single validated `report_key()` in `rescript.py`, used by both call sites there,
+and the same length check in `generator.py`; an unusable value falls back to the
+default. Reproduced before and after: with `FE_EMBEDDED_REPORT_KEY=shortkey` the build
+failed, and now succeeds.
+
+Verified: unset key, bad key and a valid 32-byte key all build a 2 MB ROM and pass the
+fork's verifier; the key only changes the encrypted embedded report (241,709 bytes),
+while every sprite region is identical across the three.
+
+Audited in the shipped APK (.17): `generator.py`, `rescript.py`, `golbez_lock.py`,
+`characters.f4c` and the manifest all match the fixed tree, and generating from the
+APK's own engine with a deliberately invalid key builds, passes the verifier, applies
+3/3 patches and matches the canonical in 7/7 sprite regions.
+
+Workaround if an older build is in use: `unset FE_EMBEDDED_REPORT_KEY`.

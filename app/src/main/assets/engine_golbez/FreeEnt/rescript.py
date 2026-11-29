@@ -7,6 +7,24 @@ import os
 import platform
 import re
 
+
+_REPORT_KEY_DEFAULT = 'default_report_key_12345'
+
+
+def report_key():
+    """The embedded-report key, always a length AES accepts.
+
+    pyaes raises "Invalid key size" for anything that is not 16, 24 or 32 bytes, and
+    this used to be read straight from the environment with no check - so exporting
+    FE_EMBEDDED_REPORT_KEY to anything else made generation fail with a message that
+    says nothing about the cause. Fall back to the default instead.
+    """
+    key = (os.getenv('FE_EMBEDDED_REPORT_KEY') or _REPORT_KEY_DEFAULT).encode('utf-8')
+    if len(key) not in (16, 24, 32):
+        key = _REPORT_KEY_DEFAULT.encode('utf-8')
+    return key
+
+
 import pyaes
 
 import f4c
@@ -30,7 +48,7 @@ def extract_script(romfile):
     encrypted_data = infile.read(report_length)
     infile.close()
 
-    key = os.getenv('FE_EMBEDDED_REPORT_KEY').encode('utf-8')
+    key = report_key()
     aes = pyaes.AESModeOfOperationCTR(key)
     data = aes.decrypt(encrypted_data)
 
@@ -157,7 +175,7 @@ class RescriptCommand(CLICommand):
                 zip_buffer.seek(0)
                 embedded_report = zip_buffer.read()
 
-                key = os.getenv('FE_EMBEDDED_REPORT_KEY').encode('utf-8')
+                key = report_key()
                 aes = pyaes.AESModeOfOperationCTR(key)
                 encrypted_report = aes.encrypt(embedded_report)
 
