@@ -162,14 +162,14 @@ code,const,name,spoilername,category,subtype,j,flag,tier,shopoverride,price,thro
 0xA0,#item.PaladinGauntlet,[gauntlet]Paladin,Paladin Gauntlet,armor,gauntlet,,,1,,3000,,yes,,,pcecil
 0xA1,#item.SilverGauntlet,[gauntlet]Silver,Silver Gauntlet,armor,gauntlet,,,1,,2000,,yes,,,"kain,pcecil,cid,edge"
 0xA2,#item.DiamondGauntlet,[gauntlet]Diamond,Diamond Gauntlet,armor,gauntlet,,,2,,5000,,,,,"kain,pcecil,cid"
-0xA3,#item.Zeus,[gauntlet]Zeus,Zeus Gauntlet,armor,gauntlet,,,6,,65000,,,,,"kain,yang,pcecil,cid,arydia,edge"
+0xA3,#item.Zeus,[gauntlet]Zeus,Zeus Gauntlet,armor,gauntlet,,,6,,65000,,,,,"kain,yang,pcecil,cid,arydia,edge,golbez"
 0xA4,#item.SamuraiGauntlet,[gauntlet]Samurai,Samurai Gauntlet,armor,gauntlet,,,3,,10000,,,,,"kain,pcecil,cid,edge"
 0xA5,#item.DragoonGauntlet,[gauntlet]Dragoon,Dragoon Gauntlet,armor,gauntlet,,,4,,20000,,,,,"kain,pcecil,cid"
 0xA6,#item.CrystalGauntlet,[gauntlet]Crystal,Crystal Gauntlet,armor,gauntlet,,,5,,20000,,,,,pcecil
 0xA7,#item.IronRing,[ring]IronRing,Iron Ring,armor,ring,,,1,,100,,yes,,,"crydia,tellah,edward,rosa,yang,palom,porom,arydia,edge,golbez"
 0xA8,#item.RubyRing,[ring]RubyRing,Ruby Ring,armor,ring,,,1,,500,,,,,"kain,crydia,tellah,edward,rosa,yang,palom,porom,pcecil,cid,arydia,edge,golbez"
 0xA9,#item.SilverRing,[ring]Silver,Silver Ring,armor,ring,,,2,,2000,,yes,,,"crydia,tellah,edward,rosa,yang,palom,porom,arydia,edge,golbez"
-0xAA,#item.Strength,[ring]Strength,Strength Ring,armor,ring,,,5,,15000,,yes,,,"kain,yang,pcecil,cid,arydia,edge"
+0xAA,#item.Strength,[ring]Strength,Strength Ring,armor,ring,,,5,,15000,,yes,,,"kain,yang,pcecil,cid,arydia,edge,golbez"
 0xAB,#item.Rune,[ring]Rune,Rune Ring,armor,ring,,,4,,20000,,,,,"crydia,tellah,edward,rosa,yang,palom,porom,arydia,edge,golbez"
 0xAC,#item.CrystalRing,[ring]Crystal,Crystal Ring,armor,ring,,,6,,50000,,,,,"kain,crydia,tellah,edward,rosa,yang,palom,porom,pcecil,cid,arydia,edge,golbez"
 0xAD,#item.DiamondRing,[ring]Diamond,Diamond Ring,armor,ring,,,3,,4000,,,,,"crydia,tellah,edward,rosa,yang,palom,porom,arydia,edge,golbez"

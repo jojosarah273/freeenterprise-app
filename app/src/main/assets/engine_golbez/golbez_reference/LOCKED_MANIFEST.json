@@ -46,7 +46,7 @@
     "charitem_G.bin": {
       "address": 495728,
       "size": 7056,
-      "sha256": "818697c1f89b8048ca8801747928ddc953db0536628e625602bf735fef9f2d36"
+      "sha256": "b9615789ee7bd04ec40704b41b5470664529b747ecbabb191cc7b63d7c503de1"
     },
     "spells_G.bin": {
       "address": 509696,
@@ -118,6 +118,35 @@
         255
       ],
       "purpose": "actor 0x13 dynamic field sprite -> job 0x0D (locked Golbez sheet)"
+    },
+    "player_palette_pcecil": {
+      "address": 701187,
+      "data": [
+        4
+      ],
+      "purpose": "Paladin Cecil (job 0x09) field palette -> palette 4"
+    },
+    "palette4_pcecil": {
+      "address": 426048,
+      "data": [
+        0,
+        0,
+        0,
+        0,
+        31,
+        63,
+        91,
+        38,
+        189,
+        16,
+        143,
+        109,
+        123,
+        51,
+        148,
+        18
+      ],
+      "purpose": "palette 4 = vanilla Paladin Cecil (pc3) colors"
     }
   }
 }

@@ -234,3 +234,27 @@ fashion code zero, and 7/7 sprite regions equal to the canonical.
 configuration rendered the wrong battle sprite. With 5bdf951 every Golbez slot uses
 fashion code 0, so there is nothing left to warn about; the guard and its dialog are
 removed and the invariant now forbids the message from coming back.
+
+## 14. Engine bundle updated to upstream c0898af (build .24, versionCode 78)
+
+Two upstream commits since `5bdf951`:
+
+* **b7db53e** — Golbez can equip the Strength Ring and Zeus Gauntlet (`items.csvdb`: job
+  `0x0D` added to both shared equip rows; `charitem_G.bin` re-cut, new sha256).
+* **c0898af** — Paladin Cecil repointed to a vanilla palette slot. This commit carries no
+  engine code: it *asserts* two more regions in `LOCKED_MANIFEST.json` —
+  `player_palette_pcecil` (`0x0AB303` = `04`) and `palette4_pcecil` (`0x068040`, the vanilla
+  `pc3` colours) — so it is verification of a property rather than a new patch.
+
+Synced `items.csvdb`, `charitem_G.bin` and `LOCKED_MANIFEST.json`, and re-checked by hand that
+the invalid-key fix is still in our `generator.py` and `rescript.py` (upstream does not have
+it, so a blind rsync would drop it).
+
+`GolbezLock` had a gap: it verified `blobs` and `locked_vanilla` but not the `patches` group,
+where both new assertions live. It now checks patches too, so on-device verification covers
+all 23 regions instead of 3 of the 5 patches.
+
+Verified end to end **with the engine extracted from the APK**: generation succeeds, 23/23
+manifest regions match, `0x0AB303 = 04`, palette 4 = `000000001f3f5b26bd108f6d7b339412`, and
+the strength-ring / Zeus-gauntlet rows list `golbez`. VersionCode 78 means `.engine_version`
+no longer matches, so every install re-extracts the new engine.

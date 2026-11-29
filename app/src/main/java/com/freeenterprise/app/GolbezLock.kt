@@ -51,6 +51,34 @@ object GolbezLock {
             }
         }
 
+        // Byte patches the fork's spec pins. Upstream's Paladin Cecil fix lives here
+        // (player_palette_pcecil -> 0x0AB303 = 4, palette4_pcecil at 0x068040), and those
+        // two are exactly what regresses silently when the palette table is rewritten, so
+        // they are verified on the built ROM rather than trusted.
+        val patches = manifest.optJSONObject("patches")
+        if (patches != null) {
+            for (name in patches.keys()) {
+                val meta = patches.getJSONObject(name)
+                val at = meta.getInt("address")
+                val want = meta.getJSONArray("data")
+                if (at + want.length() > bytes.size) {
+                    return Result(false, checked, "$name runs past the end of the ROM")
+                }
+                for (j in 0 until want.length()) {
+                    val actual = bytes[at + j].toInt() and 0xFF
+                    val expected = want.getInt(j) and 0xFF
+                    if (actual != expected) {
+                        return Result(
+                            false, checked,
+                            "$name at 0x%X is 0x%02X, expected 0x%02X"
+                                .format(at + j, actual, expected),
+                        )
+                    }
+                }
+                checked++
+            }
+        }
+
         // Rule 6 of the fork's spec: the map palette selector byte.
         val selector = manifest.optInt("map_palette_selector_offset", -1)
         if (selector >= 0 && selector < bytes.size) {
