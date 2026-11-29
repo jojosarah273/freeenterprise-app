@@ -12,12 +12,10 @@ _REPORT_KEY_DEFAULT = 'default_report_key_12345'
 
 
 def report_key():
-    """The embedded-report key, always a length AES accepts.
+    """The embedded-report key, always a length AES accepts (16, 24 or 32 bytes).
 
-    pyaes raises "Invalid key size" for anything that is not 16, 24 or 32 bytes, and
-    this used to be read straight from the environment with no check - so exporting
-    FE_EMBEDDED_REPORT_KEY to anything else made generation fail with a message that
-    says nothing about the cause. Fall back to the default instead.
+    pyaes raises "Invalid key size" otherwise, and this used to be read straight from
+    the environment with no check.
     """
     key = (os.getenv('FE_EMBEDDED_REPORT_KEY') or _REPORT_KEY_DEFAULT).encode('utf-8')
     if len(key) not in (16, 24, 32):

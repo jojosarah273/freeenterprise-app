@@ -437,6 +437,13 @@ def apply(env):
 
         NUM_PALETTES = 13
         available_palettes = {c : list(range(NUM_PALETTES)) for c in CHARACTERS}
+        # Golbez has one canonical battle palette (the locked job 0x0D palette).
+        # Other characters get per-slot fashion variants so duplicate slots are
+        # distinguishable; Golbez must not. Code 0 selects the normal CHR bank
+        # and normal job palette, so every Golbez instance is identical.
+        FIXED_FASHION_CODES = {
+            'golbez' : 0,
+            }
         resolve_order = list(SLOTS)
         env.rnd.shuffle(resolve_order)
         fashion_codes = [0] * 0x20
@@ -445,11 +452,18 @@ def apply(env):
             if character is None:
                 continue
 
-            code = env.rnd.choice(available_palettes[character])
+            if character in FIXED_FASHION_CODES:
+                # Keep the RNG stream identical for every other character and
+                # for later name randomization; only the code is overridden.
+                env.rnd.choice(available_palettes[character])
+                code = FIXED_FASHION_CODES[character]
+            else:
+                code = env.rnd.choice(available_palettes[character])
+                available_palettes[character].remove(code)
+                if not available_palettes[character]:
+                    available_palettes[character] = list(range(NUM_PALETTES))
+
             fashion_codes[SLOTS[slot]] = code
-            available_palettes[character].remove(code)
-            if not available_palettes[character]:
-                available_palettes[character] = list(range(NUM_PALETTES))
 
         env.add_binary(BusAddress(0x21f770), fashion_codes, as_script=True)
     else:

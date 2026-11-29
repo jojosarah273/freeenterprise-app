@@ -4,7 +4,7 @@
   "version": "4.6.0",
   "fork": "open",
   "upstream": "https://github.com/jojosarah273/FreeEnterprise4-Golbez",
-  "upstream_commit": "78e5323a20148fd702b2e8d1988aa3a461dfd1dd",
+  "upstream_commit": "5bdf951a40bf9819f5ae219d9e17a9f5b3bf3e0a",
   "replaces": "FuSoYa with a playable Golbez (locked surface, see GOLBEZ_LOCKED_SPEC.md)",
-  "adds": "Tmintier (chest item quality floor), NPC field sprite fix, White removed from the job menu"
+  "adds": "Tmintier, NPC field sprite, White removed from the job menu, one battle palette for every Golbez slot"
 }

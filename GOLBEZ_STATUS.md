@@ -164,3 +164,42 @@ APK's own engine with a deliberately invalid key builds, passes the verifier, ap
 3/3 patches and matches the canonical in 7/7 sprite regions.
 
 Workaround if an older build is in use: `unset FE_EMBEDDED_REPORT_KEY`.
+
+## 11. Upstream 5bdf951 - one battle palette for every Golbez slot (bundled as .18)
+
+The remaining battle-sprite problem was FE's **fashion** system: it gives each duplicate
+slot a different palette code so duplicates can be told apart. Golbez must not vary.
+
+The fix special-cases him in `character_rando.py`:
+
+```python
+FIXED_FASHION_CODES = { 'golbez' : 0 }
+```
+
+Code 0 selects the normal CHR bank and the normal job palette, which for job 0x0D is
+exactly the locked sheet at `0x0D6800` and the locked palette at `0x0E7EA0`. The RNG draw
+is still consumed for Golbez slots, so every other character's variants and the name
+distinguishers are unchanged.
+
+**Audited here, not taken on trust.** Same seed and flags, pre-fix vs post-fix engine,
+fashion enabled:
+
+```
+pre-fix  fashion table: [0,10,0,9,3,12,5,6,2,5,9,0,0,8,4,6,7,11,8,2,3,...]
+post-fix fashion table: [0, 0,0,9,3,12,5,6,0,0,0,0,0,8,4,0,0,11,0,2,0,...]
+Golbez actor slots [1,2,8,9,10,15,16,18,20] -> codes [0,0,0,0,0,0,0,0,0]
+other slots keep their variants: [9,3,12,5,6,8,4,11,2]
+```
+
+Only 8 bytes of the fashion table changed; the remaining 159,458 differing bytes are FE
+re-flowing its compiled patch area (its own spec documents that any change to a script's
+content re-baselines that area), not a randomisation change.
+
+Three configurations generated from the bundle - duo, fashion-enabled (10 Golbez slots),
+solo (18 slots): the fork's verifier **PASS**, 3/3 small patches applied, **every Golbez
+fashion code zero**, 7/7 sprite regions equal to the canonical.
+
+APK audit (.18, versionCode 72): `character_rando.py`, `golbez_lock.py` and the manifest
+match fork `5bdf951`; the invalid-key fix is still present in `generator.py` and
+`rescript.py` (it is not upstream yet); generating from the APK's own engine with fashion
+enabled gives 8 Golbez slots all at code 0 and non-Golbez slots keeping their variants.
