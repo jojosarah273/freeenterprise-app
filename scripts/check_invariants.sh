@@ -282,6 +282,20 @@ has "$J/ff4ui/FF4Menu.kt" 'if (row.height <= 0 || scroll.height <= 0) return' \
     "and never scrolls against an unmeasured row"
 hasnot "$J/ff4ui/FF4Menu.kt" 'row.top - (parent.height - row.height) / 2' \
     "the stale pre-layout scroll target is gone"
+# FlagSession is read by generation and by the next editor visit, and the engine
+# round-trip that writes it is debounced and asynchronous: publishing only there made a
+# just-enabled flag vanish if the player backed out within that window.
+has "$J/FF4FlagEditorActivity.kt" 'publishRequestedFlags()' \
+    "edits are published without waiting for the engine"
+has "$J/FF4FlagEditorActivity.kt" 'FlagSession.setFlags(m.rebuildFlagList().joinToString' \
+    "the published value is the model's own requested list"
+has "$J/FF4FlagEditorActivity.kt" 'override fun onPause' \
+    "leaving the editor republishes, so nothing pending is lost"
+has "$J/FF4FlagEditorActivity.kt" 'if (isFinishing || isDestroyed)' \
+    "a late engine answer cannot touch a finished screen"
+has "$J/FF4FlagEditorActivity.kt" 'seen.add(c.flag)' \
+    "category counts count distinct flags, not controls"
+
 # An engine can accept a flag and silently drop it (4.6.0-Golbez's flagspec drops
 # Cstart:not_* next to an inclusion), so the app compares what was asked for with what
 # the built ROM says it contains and names the difference on both screens.

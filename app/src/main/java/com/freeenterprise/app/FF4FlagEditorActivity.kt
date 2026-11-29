@@ -104,7 +104,17 @@ class FF4FlagEditorActivity : FF4Activity() {
             return
         }
         val m = FlagEditorModel(sections)
-        m.onModelChanged = { scheduleSync() }
+        m.onModelChanged = {
+            // Generation and the next visit to this screen both read FlagSession, and
+            // the engine round-trip that used to be the only writer is debounced by
+            // 300 ms and then asynchronous. Enabling Golbez and backing out straight
+            // away therefore left the PREVIOUS flags in place: the seed was built
+            // without him, and reopening the editor showed his row off again.
+            // Publish what the model asks for immediately; the canonical string
+            // replaces it when the engine answers.
+            publishRequestedFlags()
+            scheduleSync()
+        }
         m.onEngineResult = { updateStatus() }
         model = m
 
@@ -166,6 +176,7 @@ class FF4FlagEditorActivity : FF4Activity() {
         val token = ++syncToken
         engine.flagsFromList(m.rebuildFlagList()) { json ->
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 if (token != syncToken) return@runOnUiThread
                 try {
                     val o = JSONObject(json)
@@ -201,6 +212,29 @@ class FF4FlagEditorActivity : FF4Activity() {
                 }
             }
         }
+    }
+
+    /**
+     * Write the model's requested flag list to the session now.
+     *
+     * The engine canonicalises it later and generation canonicalises it again, so the
+     * requested form is always valid to hand over - the point is that it is never stale.
+     */
+    private fun publishRequestedFlags() {
+        val m = model ?: return
+        FlagSession.setFlags(m.rebuildFlagList().joinToString(" "))
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Leaving with a sync still pending must not lose the last edit.
+        publishRequestedFlags()
+    }
+
+    override fun onDestroy() {
+        syncRunnable?.let { uiHandler.removeCallbacks(it) }
+        uiHandler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
     /** Flags the engine accepted but cannot represent, so it will drop them. */
@@ -261,17 +295,28 @@ class FF4FlagEditorActivity : FF4Activity() {
         updateHintForSelection(menu.selected)
     }
 
+    /**
+     * Distinct flags switched on in this section.
+     *
+     * Counted by flag name rather than by control, because the tree offers the same flag
+     * more than once - every "Include X" exists under both the standard and the relaxed
+     * branch - and counting controls made a single toggle report "+2".
+     */
     private fun enabledCount(section: UiSection): Int {
         val m = model ?: return 0
-        var n = 0
+        val seen = HashSet<String>()
         fun walk(controls: List<UiControl>) {
             for (c in controls) {
-                if (!c.isContainer && !c.isSeparator && !c.isSelect && m.isEnabled(c.flag)) n++
+                if (!c.isContainer && !c.isSeparator && !c.isSelect &&
+                    m.isEnabled(c.flag)
+                ) {
+                    seen.add(c.flag)
+                }
                 if (c.subcontrols.isNotEmpty()) walk(c.subcontrols)
             }
         }
         walk(section.controls)
-        return n
+        return seen.size
     }
 
     private fun openSection(index: Int) {

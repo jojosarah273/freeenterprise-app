@@ -89,3 +89,51 @@ player reporting a problem quotes something searchable.
   timer replaces a permanent blank screen with "✗ flags did not load — go back and reopen".
 * The validity line carries a total: "Flags OK · N actuated".
 * Category counts refresh when a toggle changes them, without rebuilding the list.
+
+## The editor lost a just-enabled flag (fixed)
+
+Reported as: enable "Include Golbez" alongside Cecil and Rosa, go back, and his row is off
+again; the seed then has no Golbez. Reproduced as a **race in the app**, not the engine:
+
+* `FlagSession` — what generation reads, and what the editor decodes when it reopens — was
+  written **only** inside `updateStatus()`, which runs when the debounced (300 ms) and then
+  asynchronous `flagsFromList` round-trip answers.
+* Toggling a row and leaving the screen inside that window wrote nothing, so the session kept
+  the previous flags. Generation used them (no Golbez), and reopening the editor decoded them
+  (his row rendered off).
+
+The engine was innocent throughout. Measured with the same flags:
+
+| Flags | Result |
+| --- | --- |
+| `Crelaxed/Conly:cecil,rosa,golbez` | 18 slots: Cecil 5, Rosa 7, **Golbez 6** |
+| `Crelaxed/Conly:golbez` | 18 slots: **Golbez 18** |
+
+Fixes: the model publishes its requested list **synchronously** on every edit (the engine
+still canonicalises later, and generation canonicalises again, so the requested form is
+always valid), `onPause` republishes, pending syncs are cancelled on destroy, and a late
+answer from a finished screen is ignored. Verified that the flat published form
+(`Crelaxed Conly:cecil Conly:rosa Conly:golbez …`) both generates the right pool and decodes
+back to all three `Conly:` flags.
+
+Also fixed: the category count said "+2" for one toggle. Each "Include X" control exists
+twice in the tree — once under the standard branch and once under the relaxed one — and the
+count was counting *controls*. It now counts distinct flag names.
+
+## "Weighted" characters and free slots
+
+From the fork's `character_rando.py`:
+
+* `EASY_SLOTS` = Yang's two joins, `FREE_SLOTS` = Tellah/Edward/Palom/Porom/Tellah,
+  `HARD_SLOTS` = every other join (Baron, Zot, Dwarf Castle, Cave Eblan, Lunar Palace,
+  Giant of Bab-il).
+* `restricted_characters` defaults to **`golbez` and `edge`**, and restricting is opt-in.
+* Under **`Cstandard`** those characters are steered away from easy/free slots and excluded
+  from the starting pool.
+* Under **`Crelaxed`** every one of those checks is behind
+  `if not characters_relaxed`, so the weighting is **off** — a relaxed pool puts Golbez
+  anywhere, free slots included. That is why the measured runs above show him appearing
+  freely.
+
+So: weighted characters are not available for free slots *only* with `Cstandard`; with
+`Crelaxed` there is no weighting at all.
