@@ -302,6 +302,15 @@ class FF4GenerateActivity : FF4MenuActivity() {
 
     private fun generate() {
         if (generating) return
+        // Refuse rather than fall back: generating on Gale after selecting Golbez (or
+        // on a half-extracted engine) produces a seed that is not what was asked for.
+        if (Engines.selectedOrNull(this) == null) {
+            setStatus(
+                "The selected engine is not ready.\nChoose an engine on this screen and try again.",
+                FF4Theme.PINK,
+            )
+            return
+        }
         if (!engineReady) {
             setStatus("Engine still starting…", FF4Theme.YELLOW)
             return
@@ -453,6 +462,8 @@ class FF4GenerateActivity : FF4MenuActivity() {
                 if (lockNote.contains("FAILED") || lockNote.contains("not bundled")) FF4Theme.PINK else FF4Theme.GREEN
             )
             setHint("A  Select      B  Back")
+            // The next seed starts from the default engine again.
+            Engines.resetToDefault(this)
         val rows = Ff4Rows.completed()
         submitMenu("genresult", rows.toMenuItems()) { i ->
             when (rows.getOrNull(i)?.action) {

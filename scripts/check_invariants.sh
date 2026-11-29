@@ -269,6 +269,21 @@ has "$J/FF4GenerateActivity.kt" 'Golbez lock FAILED'  "a failure is shown, in pi
 # The solo-Golbez warning was removed once the fork fixed duplicates and palettes
 # (5bdf951): every Golbez slot now uses the same sheet and palette, so there is no
 # configuration left to warn about.
+# Engine selection must never be inherited accidentally: a fresh seed starts on the
+# default engine, the base menu puts it back, and generation refuses to fall back to
+# Gale when the selected engine is unusable.
+has "$J/Engines.kt" 'fun selectedOrNull'      "the engine lookup can refuse"
+has "$J/Engines.kt" 'fun resetToDefault'      "there is one way back to the default"
+has "$J/FF4MainActivity.kt" 'Engines.resetToDefault(this)' \
+    "the base menu resets the engine"
+has "$J/FF4GenerateActivity.kt" 'Engines.resetToDefault(this)' \
+    "a completed seed resets the engine"
+has "$J/FF4GenerateActivity.kt" 'Engines.selectedOrNull(this)' \
+    "generation validates the selected engine"
+hasnot "$J/FF4GenerateActivity.kt" 'Engines.byId(EditorPrefs.engine(this)).id' \
+    "generation never resolves the selection through byId's Gale fallback"
+has "$J/EditorPrefs.kt" 'getString(KEY_ENGINE, Engines.gale.id)' \
+    "the stored default is the Gale engine, referenced not spelled"
 hasnot "$J/FF4GenerateActivity.kt" 'Outside the validated surface' \
     "no warning for Golbez pools any more"
 # The fork's canonical build is quickstart ("Quickstart: yes" in its lock spec);

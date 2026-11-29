@@ -101,7 +101,7 @@ object EditorPrefs {
 
     /** Which randomizer engine Generate uses. Defaults to the production engine. */
     fun engine(context: Context): String =
-        prefs(context).getString(KEY_ENGINE, "gale") ?: "gale"
+        prefs(context).getString(KEY_ENGINE, Engines.gale.id) ?: Engines.gale.id
 
     fun setEngine(context: Context, id: String) {
         prefs(context).edit().putString(KEY_ENGINE, id).apply()

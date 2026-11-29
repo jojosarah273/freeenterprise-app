@@ -141,6 +141,11 @@ class FF4MainActivity : FF4MenuActivity() {
 
     private fun showMainMenu() {
         inSettings = false
+        // A fresh seed always starts on the default engine; choosing another one has to
+        // be a deliberate act on the Generate screen, and leaving that flow (back to
+        // this menu) puts it back. Golbez seeds stay reproducible because their own
+        // metadata carries the engine.
+        Engines.resetToDefault(this)
         val noticeText = notice
         notice = null
         val seedCount = RomLibrary.listRoms(this).size

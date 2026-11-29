@@ -47,6 +47,21 @@ object Engines {
 
     fun byId(id: String): Engine = all.firstOrNull { it.id == id } ?: gale
 
+    /**
+     * The selected engine, or null when the stored id is unknown or its directory is
+     * missing. Generation uses this rather than [byId]: silently generating with Gale
+     * when Golbez was selected is exactly the kind of engine mix-up that produces a
+     * seed nobody can reproduce.
+     */
+    fun selectedOrNull(context: Context): Engine? {
+        val id = EditorPrefs.engine(context)
+        val engine = all.firstOrNull { it.id == id } ?: return null
+        return if (dir(context, engine.id).resolve("FreeEnt").exists()) engine else null
+    }
+
+    /** Back to the default engine: a fresh seed must never inherit the last choice. */
+    fun resetToDefault(context: Context) = EditorPrefs.setEngine(context, gale.id)
+
     fun selected(context: Context): Engine = byId(EditorPrefs.engine(context))
 
     fun dir(context: Context, id: String): File = File(context.filesDir, byId(id).dirName)
