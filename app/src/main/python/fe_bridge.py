@@ -36,7 +36,12 @@ def _ensure_env():
         ('FE_TEST_SALT', _FE_TEST_SALT),
         ('FE_EMBEDDED_REPORT_KEY', _FE_EMBEDDED_REPORT_KEY),
     ]:
-        os.environ.setdefault(key, value)
+        # Assign, not setdefault: the Golbez engine runs with native_env, which clears
+        # FE_EMBEDDED_REPORT_KEY so the fork's own environment applies. setdefault would
+        # then never restore it, and the *next* Gale generation in the same process got
+        # an empty key - pyaes reports that only as "Invalid key size". Gale is the
+        # default, so its key must be restored on every entry.
+        os.environ[key] = value
     _ENV_SET = True
 
 

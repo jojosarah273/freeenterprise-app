@@ -203,3 +203,34 @@ APK audit (.18, versionCode 72): `character_rando.py`, `golbez_lock.py` and the 
 match fork `5bdf951`; the invalid-key fix is still present in `generator.py` and
 `rescript.py` (it is not upstream yet); generating from the APK's own engine with fashion
 enabled gives 8 Golbez slots all at code 0 and non-Golbez slots keeping their variants.
+
+## 12. "Invalid key size" after switching engines - an app-only bug (fixed in .19)
+
+Reported as affecting **Gale as well**, which made it an app bug rather than a fork one.
+
+Reproduced in one process: a Golbez generation runs with `native_env`, which clears
+`FE_EMBEDDED_REPORT_KEY` so the fork's own environment applies. `fe_bridge._ensure_env()`
+then used `os.environ.setdefault(...)`, which never overwrites an existing value - so the
+*next* Gale generation inherited the empty string, and pyaes reports that only as
+"Invalid key size". Gale had no fallback of its own (`os.getenv(...).encode()`), so the
+whole process stayed broken until restart. That is exactly why it looked
+engine-specific: whichever engine ran second failed.
+
+Fixes:
+
+* `_ensure_env()` assigns instead of `setdefault`, so Gale's key and salts are restored on
+  every entry; the Golbez path clears them again afterwards, in that order;
+* both engines now validate the key length and fall back to the default - the Gale
+  bundle (`generator.py`, `rescript.py`) as well as Golbez.
+
+Verified: golbez → gale → golbez in one process all succeed, with the key restored to
+`EMBEDDED_REPORT_KEY---------GALE` between runs; Golbez generation remains deterministic
+for a given seed and still passes the fork's verifier with 3/3 patches, every Golbez
+fashion code zero, and 7/7 sprite regions equal to the canonical.
+
+## 13. The solo-Golbez warning is gone (5bdf951 made it obsolete)
+
+`FF4GenerateActivity` used to warn when a Golbez pool was `only:golbez`, because that
+configuration rendered the wrong battle sprite. With 5bdf951 every Golbez slot uses
+fashion code 0, so there is nothing left to warn about; the guard and its dialog are
+removed and the invariant now forbids the message from coming back.
