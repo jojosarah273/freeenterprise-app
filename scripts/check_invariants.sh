@@ -269,6 +269,19 @@ has "$J/FF4GenerateActivity.kt" 'Golbez lock FAILED'  "a failure is shown, in pi
 # The solo-Golbez warning was removed once the fork fixed duplicates and palettes
 # (5bdf951): every Golbez slot now uses the same sheet and palette, so there is no
 # configuration left to warn about.
+# A menu is rebuilt on every toggle/expand, which empties the ScrollView and leaves
+# every row unmeasured. Scrolling then targets 0 - the cursor jumps to the top of a
+# long list. The fix: capture the cursor's screen line first, restore after layout.
+has "$J/ff4ui/FF4Menu.kt" 'val anchor = cursorScreenOffset()' \
+    "a rebuilt menu remembers the cursor's screen line"
+has "$J/ff4ui/FF4Menu.kt" 'restoreScroll(anchor)' \
+    "and puts it back after the rebuild"
+has "$J/ff4ui/FF4Menu.kt" 'addOnLayoutChangeListener' \
+    "scrolling waits for the rebuilt rows to be measured"
+has "$J/ff4ui/FF4Menu.kt" 'if (row.height <= 0 || scroll.height <= 0) return' \
+    "and never scrolls against an unmeasured row"
+hasnot "$J/ff4ui/FF4Menu.kt" 'row.top - (parent.height - row.height) / 2' \
+    "the stale pre-layout scroll target is gone"
 # Engine selection must never be inherited accidentally: a fresh seed starts on the
 # default engine, the base menu puts it back, and generation refuses to fall back to
 # Gale when the selected engine is unusable.
