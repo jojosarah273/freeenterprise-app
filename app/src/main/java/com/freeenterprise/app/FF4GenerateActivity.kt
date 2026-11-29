@@ -387,6 +387,14 @@ class FF4GenerateActivity : FF4MenuActivity() {
                 return
             }
             val seed = o.optString("seed")
+            // Flags the engine dropped: the seed does NOT contain them, whatever the
+            // editor showed, so the result screen has to say so.
+            val droppedList = buildList {
+                val arr = o.optJSONArray("dropped_flags")
+                if (arr != null) for (k in 0 until arr.length()) add(arr.getString(k))
+            }
+            val droppedNote = if (droppedList.isEmpty()) "" else
+                "\n\u26a0 engine ignored: " + droppedList.joinToString(", ")
             val sourcePath = o.optString("path")
             val verification = mutableListOf<String>()
             val v = o.optJSONArray("verification")
@@ -457,9 +465,12 @@ class FF4GenerateActivity : FF4MenuActivity() {
 
             FlagSession.setSeed(seed)
             setStatus(
-                "Generated seed $seed\nCheck: ${verification.joinToString("/")}" + lockNote + "\n" +
+                "Generated seed $seed\nCheck: ${verification.joinToString("/")}" + lockNote +
+                      droppedNote + "\n" +
                     "Saved to ${RomLibrary.folder(this).name}/${libraryFile.name}",
-                if (lockNote.contains("FAILED") || lockNote.contains("not bundled")) FF4Theme.PINK else FF4Theme.GREEN
+                if (lockNote.contains("FAILED") || lockNote.contains("not bundled") ||
+                      droppedList.isNotEmpty()
+                  ) FF4Theme.PINK else FF4Theme.GREEN
             )
             setHint("A  Select      B  Back")
             // The next seed starts from the default engine again.

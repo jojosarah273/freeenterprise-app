@@ -282,6 +282,24 @@ has "$J/ff4ui/FF4Menu.kt" 'if (row.height <= 0 || scroll.height <= 0) return' \
     "and never scrolls against an unmeasured row"
 hasnot "$J/ff4ui/FF4Menu.kt" 'row.top - (parent.height - row.height) / 2' \
     "the stale pre-layout scroll target is gone"
+# An engine can accept a flag and silently drop it (4.6.0-Golbez's flagspec drops
+# Cstart:not_* next to an inclusion), so the app compares what was asked for with what
+# the built ROM says it contains and names the difference on both screens.
+has app/src/main/python/fe_bridge.py "dropped = lost_flags(" \
+    "the bridge diffs requested flags against the engine's result"
+has app/src/main/python/fe_bridge.py 'requested_flags, FreeEnt.FlagSet(build_output.flags).get_list()' \
+    "and takes the built ROM's own flag string as the authority"
+has app/src/main/python/fe_bridge.py "'dropped_flags': dropped" "the difference is reported to the caller"
+has app/src/main/python/fe_bridge.py "if dropped:" "and warns that the seed was built without them"
+has "$J/FF4FlagEditorActivity.kt" 'this engine cannot apply' \
+    "the editor names flags the engine cannot represent"
+has "$J/FF4GenerateActivity.kt" 'engine ignored' \
+    "the result screen names flags the seed does not contain"
+has "$J/FF4FlagEditorActivity.kt" 'Loading flags' \
+    "the editor says so instead of drawing empty flags while decoding"
+has "$J/FF4FlagEditorActivity.kt" 'refreshCategoryCounts' \
+    "category counts are kept current"
+
 # Engine selection must never be inherited accidentally: a fresh seed starts on the
 # default engine, the base menu puts it back, and generation refuses to fall back to
 # Gale when the selected engine is unusable.

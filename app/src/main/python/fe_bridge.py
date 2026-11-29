@@ -373,6 +373,10 @@ def check_flags(flag_string):
             'binary_flags': flagset.to_binary(),
             'log': [{'severity': s, 'message': m} for s, m in log],
             'valid': not has_error,
+            # What this engine's spec cannot represent, so the editor can say so
+            # before a seed is built rather than after the player notices. Reloading
+            # the canonical string reproduces exactly what generation will do with it.
+            'dropped': lost_flags(flagset.get_list(), _reload(flagmod, flagset)),
         })
     except Exception as exc:  # noqa: BLE001
         return json.dumps({'status': 'error', 'error': _err(exc)})
@@ -409,6 +413,35 @@ def flags_from_list(flag_names, hide_flags=False):
         return json.dumps({'status': 'error', 'error': _err(exc), 'trace': traceback.format_exc()[-1200:]})
 
 
+def _reload(flagmod, flagset):
+    """The flag list a fresh load of this canonical string yields (spec applied)."""
+    try:
+        probe = flagmod.FlagSet()
+        probe.load(flagset.to_string())
+        return probe.get_list()
+    except Exception:  # noqa: BLE001 - a reload failure is not this check's business
+        return flagset.get_list()
+
+
+def lost_flags(requested, kept):
+    """Flag names the engine's loader discarded.
+
+    Both arguments are canonical name lists from FreeEnt's own FlagSet.get_list() -
+    never parsed from the string here, because the spec renames flags as it loads them
+    (a `start:golbez` group becomes the `Cstart:golbez` name) and comparing text
+    produces false alarms for every affected flag.
+
+    The flag spec is a pickle inside the engine and it is the only authority on what a
+    given engine can represent. A fork whose source supports a form its spec does not
+    model - 4.6.0-Golbez's Cstart:not_* next to an inclusion, say - parses the string
+    happily and then silently drops the value: the editor shows the choice, the seed is
+    built without it, and nothing reports a problem. Comparing what was asked for with
+    what the loader kept is the only place that difference is visible.
+    """
+    kept_names = {str(n).lower() for n in kept}
+    return [str(n) for n in requested if str(n).lower() not in kept_names]
+
+
 def flag_list(flag_string):
     """Expand an existing flag string (preset, paste, share link) into the
     editor's working list of flag names — mirrors FlagSet.get_list()."""
@@ -421,6 +454,10 @@ def flag_list(flag_string):
         import traceback
         return json.dumps({'status': 'error', 'error': _err(exc), 'trace': traceback.format_exc()[-1200:]})
 
+
+# Names the sanitiser dropped while cleaning a flag string, reported alongside the
+# engine's own losses so the caller sees one list of everything that missed the seed.
+_SANITISE_DROPPED = []
 
 def generate(flags, seed, metaconfig_json, rom_path, out_dir, cache_dir, progress_path=None):
     """Generate a seed. Mirrors website.py's flag/seed handling.
@@ -437,6 +474,10 @@ def generate(flags, seed, metaconfig_json, rom_path, out_dir, cache_dir, progres
         if cleaned.get('status') != 'ok':
             return json.dumps(cleaned)
         flags = cleaned['flags']
+        # Names the sanitiser removed (e.g. a character the engine does not know)
+        # are also part of "the seed is not what the editor showed".
+        global _SANITISE_DROPPED
+        _SANITISE_DROPPED = list(cleaned.get('dropped') or [])
         set_progress_path(progress_path)
         if progress_path:
             _install_progress_hook()
@@ -480,12 +521,18 @@ def _generate_impl(flags, seed, metaconfig_json, rom_path, out_dir, cache_dir):
     if not seed:
         seed = ''.join(random.choice(RANDOM_SEED_CHARS) for _ in range(10))
 
-    # validates the flag string (raises on malformed input)
-    FreeEnt.FlagSet(flags)
+    # validates the flag string (raises on malformed input), and its canonical name
+    # list is what the loader's result is compared against below
+    requested_flags = FreeEnt.FlagSet(flags).get_list()
 
     generator = FreeEnt.Generator()
     options = generator.options
     options.flags.load(flags)
+    # The engine's loader is the authority: anything it did not keep was not applied
+    # to this seed, whatever the string said.
+    # The diff is taken against the built ROM's own flag string below: that is the
+    # engine's final statement of what the seed contains.
+    dropped = []
     options.seed = seed
 
     if metaconfig.get('quickstart'):
@@ -533,7 +580,20 @@ def _generate_impl(flags, seed, metaconfig_json, rom_path, out_dir, cache_dir):
     # into $12A0, making every treasure switch read as already-looted (empty
     # chests). That was a real bug in this fork; this check makes sure a silent
     # regression is caught at generation time instead of in-game.
+    dropped = lost_flags(
+        requested_flags, FreeEnt.FlagSet(build_output.flags).get_list()
+    )
+    for name in _SANITISE_DROPPED:
+        if name not in dropped:
+            dropped.append(name)
     warnings = []
+    # The engine's loader is the authority on what a seed contains: if it
+    # discarded a flag, the ROM was built without it whatever the string said.
+    if dropped:
+        warnings.append(
+            "This engine ignored %d flag(s) it cannot represent: %s. "
+            "The seed was built WITHOUT them." % (len(dropped), ', '.join(dropped))
+        )
     chests = None
     try:
         def _lorom(bus):
@@ -562,6 +622,7 @@ def _generate_impl(flags, seed, metaconfig_json, rom_path, out_dir, cache_dir):
     return {
         'status': 'ok',
         'warnings': warnings,
+        'dropped_flags': dropped,
         'chest_count': chests,
         'path': out_path,
         'file_name': file_name,

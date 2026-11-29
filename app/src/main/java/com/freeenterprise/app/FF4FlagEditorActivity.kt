@@ -111,9 +111,30 @@ class FF4FlagEditorActivity : FF4Activity() {
         val initial = intent.getStringExtra("flags") ?: FlagSession.flags()
         if (initial.isBlank()) {
             m.addAll(emptyList())
+            showCategories()
         } else {
+            // The engine decodes the flag string off the UI thread, so the categories
+            // must not be drawn until it answers: drawing first shows every category
+            // as "0 on" and every row unset, until entering a section and coming back
+            // happens to re-render it. Say what is happening instead of showing a
+            // wrong answer, and keep a timer so a stuck engine cannot leave the
+            // screen blank with no way to tell.
+            validityText.text = "Loading flags\u2026"
+            validityText.setTextColor(FF4Theme.GREY)
+            var loaded = false
+            val timeout = Runnable {
+                if (loaded) return@Runnable
+                loaded = true
+                validityText.text = "\u2717 flags did not load \u2014 go back and reopen"
+                validityText.setTextColor(FF4Theme.PINK)
+                showCategories()
+            }
+            uiHandler.postDelayed(timeout, 12_000)
             engine.flagList(initial) { json ->
                 runOnUiThread {
+                    if (loaded) return@runOnUiThread
+                    loaded = true
+                    uiHandler.removeCallbacks(timeout)
                     try {
                         val o = JSONObject(json)
                         val list = mutableListOf<String>()
@@ -123,10 +144,13 @@ class FF4FlagEditorActivity : FF4Activity() {
                     } catch (e: Exception) {
                         hintText.text = "Could not load flags: ${e.message}"
                     }
+                    // Counts and the flag text are derived from the model, so both
+                    // are now truthful; the list has to be drawn after this point.
+                    updateStatus()
+                    showCategories()
                 }
             }
         }
-        showCategories()
     }
 
     // ------------------------------------------------------------- engine sync
@@ -157,6 +181,14 @@ class FF4FlagEditorActivity : FF4Activity() {
                             add(e.optString("severity") to e.optString("message"))
                         }
                     }
+                    // Flags this engine's spec cannot represent are accepted by the editor but
+                    // silently lost at generation - a Golbez Cstart:not_* next to an inclusion,
+                    // for instance. Name them here, before a seed is built without them.
+                    val dropped = buildList {
+                        val arr = o.optJSONArray("dropped")
+                        if (arr != null) for (i in 0 until arr.length()) add(arr.getString(i))
+                    }
+                    droppedFlags = dropped
                     m.applyEngineResult(
                         canonical = o.optString("flags"),
                         binary = o.optString("binary_flags"),
@@ -171,12 +203,23 @@ class FF4FlagEditorActivity : FF4Activity() {
         }
     }
 
+    /** Flags the engine accepted but cannot represent, so it will drop them. */
+    private var droppedFlags: List<String> = emptyList()
+
+    /** The counts last drawn in the category list, so redraws only happen on change. */
+    private var lastCategoryCounts: List<Pair<String, Int>>? = null
+
     private fun updateStatus() {
         val m = model ?: return
         FlagSession.setFlags(m.canonicalFlags)
         flagsText.text = m.canonicalFlags
-        if (m.valid) {
-            validityText.text = "Flags OK"
+        val total = sections.sumOf { enabledCount(it) }
+        if (droppedFlags.isNotEmpty()) {
+            validityText.text = "\u26a0 this engine cannot apply: " +
+                droppedFlags.joinToString(", ")
+            validityText.setTextColor(FF4Theme.PINK)
+        } else if (m.valid) {
+            validityText.text = "Flags OK \u00b7 $total actuated"
             validityText.setTextColor(FF4Theme.GREEN)
         } else {
             val errors = m.log.filter { it.first == "error" }
@@ -184,6 +227,21 @@ class FF4FlagEditorActivity : FF4Activity() {
                 (errors.firstOrNull()?.let { " — ${it.second}" } ?: "")
             validityText.setTextColor(FF4Theme.PINK)
         }
+        refreshCategoryCounts()
+    }
+
+    /**
+     * Keep the "N on" column honest. The counts are derived from the model, so a
+     * toggle in a section leaves them stale until the list is redrawn; redrawing it
+     * here (only when a count actually changed) means the summary is always right
+     * when the player backs out, and never flickers while they are inside a section.
+     */
+    private fun refreshCategoryCounts() {
+        if (mode != MODE_CATEGORIES) return
+        val counts = sections.map { it.title to enabledCount(it) }
+        if (counts == lastCategoryCounts) return
+        lastCategoryCounts = counts
+        showCategories()
     }
 
     // -------------------------------------------------------------- level 0
