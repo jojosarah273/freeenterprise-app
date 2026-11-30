@@ -109,11 +109,40 @@ class Ff4RaceClockTest {
     }
 
     @Test
-    fun decodesTheRomsFourBytesAsBinary() {
-        // seconds, minutes, hours, hours-high - binary, not BCD
-        assertEquals(3_661L, Ff4RaceClock.igtFromWram(seconds = 1, minutes = 1, hours = 1, hoursHigh = 0))
-        assertEquals(59L, Ff4RaceClock.igtFromWram(seconds = 59, minutes = 0, hours = 0, hoursHigh = 0))
-        // 0x0100 hours = 256 h: the high byte is honoured rather than wrapping at 99
-        assertEquals(256L * 3600, Ff4RaceClock.igtFromWram(0, 0, 0, 1))
+    fun decodesTheClockAsATotalSecondCounter() {
+        // Measured layout: $16A3 is a frame counter and $16A4-$16A6 are one 24-bit
+        // count of seconds. Frames must never be read as seconds.
+        assertEquals(0L, Ff4RaceClock.igtFromClockBytes(frames = 59, secondsLow = 0, secondsHigh = 0, secondsHigh2 = 0))
+        assertEquals(21L, Ff4RaceClock.igtFromClockBytes(frames = 30, secondsLow = 21, secondsHigh = 0, secondsHigh2 = 0))
+        // 61 rather than a wrap at 60: it is total seconds, not a seconds field
+        assertEquals(61L, Ff4RaceClock.igtFromClockBytes(frames = 30, secondsLow = 61, secondsHigh = 0, secondsHigh2 = 0))
+        // 256 s crosses into the second byte, which is a carry and not a minute field
+        assertEquals(256L, Ff4RaceClock.igtFromClockBytes(frames = 0, secondsLow = 0, secondsHigh = 1, secondsHigh2 = 0))
+        assertEquals("0:04:16", Ff4RaceClock.format(256L))
+        // and the third byte carries beyond 65535 s
+        assertEquals(65_536L, Ff4RaceClock.igtFromClockBytes(frames = 0, secondsLow = 0, secondsHigh = 0, secondsHigh2 = 1))
+        assertEquals("18:12:16", Ff4RaceClock.format(65_536L))
+    }
+
+    @Test
+    fun igtStaysHiddenUntilTheClockActuallyRuns() {
+        val c = Ff4RaceClock()
+        c.begin(monoMs = 0, igt = 0)
+        assertFalse("nothing shown before the ROM clock moves", c.igtIsLive)
+        c.observeIgt(0)                       // still 0:00:00 during the first second
+        assertFalse(c.igtIsLive)
+        c.observeIgt(1)                       // it moved: the game is running
+        assertTrue(c.igtIsLive)
+    }
+
+    @Test
+    fun aNewAttemptHidesTheClockAgain() {
+        val c = Ff4RaceClock()
+        c.begin(monoMs = 0, igt = 0)
+        c.observeIgt(0)
+        c.observeIgt(5)
+        assertTrue(c.igtIsLive)
+        c.reset(monoMs = 1_000, igt = 0)
+        assertFalse(c.igtIsLive)
     }
 }

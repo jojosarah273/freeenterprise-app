@@ -205,3 +205,31 @@ Shipped:
 
 Not yet: reset detection and the event log, finish detection (`$01B7`), `SeedMeta` fields and
 the export line. Those are steps 4–7 and none of them change what this build does.
+
+## 12. The IGT decode was wrong — measured, not reasoned
+
+Reported as "the first clock is incorrect". It was, and the cause was a layout assumption I
+never measured: I read `$16A3`–`$16A6` as separate second / minute / hour / hour-high fields
+because `IncGameTime` increments them in a carry chain. They are not fields.
+
+Measured by stepping frames from a real save and dumping WRAM:
+
+| Frames | `$16A3` | `$16A4` | `$16A5` | `$16A6` |
+| --- | --- | --- | --- | --- |
+| +0 | 30 | 21 | 0 | 0 |
+| +30 (0.5 s) | 0 | 22 | 0 | 0 |
+| +2400 (40 s) | 30 | **61** | 0 | 0 |
+| +14160 (236 s) | 30 | **0** | **1** | 0 |
+
+So `$16A3` is a **frame counter** (ticks every frame, wraps at 60) and `$16A4`–`$16A6` is a
+single **24-bit count of seconds**: it goes 59 → 60 → 61 without wrapping, and 255 → 256 by
+carrying into `$16A5`.
+
+That also explains `DrawTime`: it loads `$16A4`/`$16A5` as one 16-bit value and divides by 60
+**twice** — hours and minutes only make sense if the input is total seconds.
+
+The display now decodes `65536·$16A6 + 256·$16A5 + $16A4`, ignores the frame byte, and shows
+`—` until the counter has actually advanced, because before the game starts those bytes hold
+whatever the boot left behind. Two tests pin it: `decodesTheClockAsATotalSecondCounter` (frames
+are never seconds; 61 does not wrap; 256 and 65536 carry) and
+`igtStaysHiddenUntilTheClockActuallyRuns`.

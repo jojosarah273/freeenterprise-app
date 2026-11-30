@@ -298,6 +298,14 @@ has "$J/FF4PlayerActivity.kt" 'RTA  ' "and RTA"
 has "$J/FF4PlayerActivity.kt" 'postDelayed(this, 1_000)' "updated once a second"
 has "$J/FF4PlayerActivity.kt" 'REGION_WRAM, 0x1600, 0x100' \
     "IGT read from the ROM's own clock bytes"
+has "$J/FF4PlayerActivity.kt" 'igtFromClockBytes' \
+    "decoded as the measured 24-bit second counter"
+hasnot "$J/FF4PlayerActivity.kt" 'igtFromWram' \
+    "not decoded as separate second/minute/hour fields"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4RaceClock.kt 'igtIsLive' \
+    "the ROM clock is shown only once it actually runs"
+has core/src/test/kotlin/com/freeenterprise/ff4/Ff4RaceClockTest.kt 'decodesTheClockAsATotalSecondCounter' \
+    "and a test pins the measured layout"
 has "$J/FF4PlayerActivity.kt" 'raceClock.onHidden' \
     "the clock stops only when the app is left"
 has "$J/FF4PlayerActivity.kt" 'Ff4Action.RESET_RACE_CLOCK ->' \

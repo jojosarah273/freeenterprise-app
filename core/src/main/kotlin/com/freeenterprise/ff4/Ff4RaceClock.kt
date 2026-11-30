@@ -66,9 +66,22 @@ class Ff4RaceClock {
         finishedMs = null
     }
 
+    /**
+     * True once the ROM clock has been seen to advance. Before the game starts the bytes
+     * hold whatever the boot left there, so the display waits for movement rather than
+     * showing a number that does not mean anything yet.
+     */
+    var igtIsLive = false
+        private set
+
+    private var lastIgtSample = -1L
+
     /** A game reset or state load: IGT jumps backwards. RTA is deliberately untouched. */
     fun observeIgt(igt: Long) {
         if (started && igt < igtSeconds) restarts++
+        // Polls are a second apart, so an increase means the game clock is running.
+        if (!igtIsLive && lastIgtSample >= 0 && igt > lastIgtSample) igtIsLive = true
+        lastIgtSample = igt
         igtSeconds = igt
     }
 
@@ -104,6 +117,8 @@ class Ff4RaceClock {
         started = true
         finishedMs = null
         visible = true
+        igtIsLive = false
+        lastIgtSample = -1L
     }
 
     /** Freeze RTA. A second finish is ignored, so a double A press cannot lose the first. */
@@ -128,10 +143,29 @@ class Ff4RaceClock {
 
         fun formatMs(totalMs: Long): String = format(totalMs.coerceAtLeast(0L) / 1000)
 
-        /** IGT from the ROM's four bytes: seconds, minutes, hours, hours-high (binary). */
-        fun igtFromWram(seconds: Int, minutes: Int, hours: Int, hoursHigh: Int): Long {
-            val h = (hours and 0xFF) + ((hoursHigh and 0xFF) shl 8)
-            return h * 3600L + (minutes and 0xFF) * 60L + (seconds and 0xFF)
-        }
+        /**
+         * The game clock, from the four bytes at WRAM `$16A3`–`$16A6`.
+         *
+         * Measured on a running save by stepping frames and dumping WRAM:
+         *
+         *   $16A3  frame counter within the current second - ticks every frame, wraps at 60
+         *   $16A4  total seconds, low byte
+         *   $16A5  total seconds, high byte
+         *   $16A6  total seconds, third byte
+         *
+         * So the clock is ONE 24-bit second counter, not separate second/minute/hour
+         * fields: observed 59 -> 60 -> 61 without wrapping, and 255 -> (0,1) at 256 s.
+         * Decoding it as fields put minutes where hours belong, which is why the first
+         * clock read wrong. DrawTime divides this same 16-bit value by 60 twice to get
+         * hours and minutes, which only works if it is total seconds.
+         */
+        fun igtFromClockBytes(frames: Int, secondsLow: Int, secondsHigh: Int, secondsHigh2: Int): Long =
+            (secondsLow and 0xFF).toLong() or
+                ((secondsHigh and 0xFF).toLong() shl 8) or
+                ((secondsHigh2 and 0xFF).toLong() shl 16)
+
+        /** The frame byte, kept only so callers can see the clock is ticking. */
+        fun isFrameByteAdvancing(before: Int, after: Int): Boolean =
+            (after and 0xFF) != (before and 0xFF)
     }
 }

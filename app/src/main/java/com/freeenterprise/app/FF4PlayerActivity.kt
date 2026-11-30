@@ -553,9 +553,17 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         view.visibility = if (clockVisible) View.VISIBLE else View.GONE
     }
 
-    private fun clockText(rtaMs: Long): String =
-        "IGT  " + com.freeenterprise.ff4.Ff4RaceClock.format(raceClock.igtSeconds) + "\n" +
+    private fun clockText(rtaMs: Long): String {
+        // Until the ROM clock moves there is nothing meaningful to show: the bytes hold
+        // whatever the boot left behind, so an em dash is honest and a number is not.
+        val igt = if (raceClock.igtIsLive) {
+            com.freeenterprise.ff4.Ff4RaceClock.format(raceClock.igtSeconds)
+        } else {
+            "\u2014"
+        }
+        return "IGT  " + igt + "\n" +
             "RTA  " + com.freeenterprise.ff4.Ff4RaceClock.formatMs(rtaMs)
+    }
 
     /** 1 Hz: read the ROM's clock, then repaint both lines. */
     private fun pollClock() {
@@ -565,11 +573,13 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         session.readMemory(REGION_WRAM, 0x1600, 0x100) { data ->
             val wram = data ?: ByteArray(0)
             if (wram.size > 0xA6) {
-                val igt = com.freeenterprise.ff4.Ff4RaceClock.igtFromWram(
-                    seconds = wram[0xA3].toInt(),
-                    minutes = wram[0xA4].toInt(),
-                    hours = wram[0xA5].toInt(),
-                    hoursHigh = wram[0xA6].toInt(),
+                // $16A3 is a frame counter; $16A4-$16A6 are total seconds. Reading them
+                // as separate second/minute/hour fields is what made this clock wrong.
+                val igt = com.freeenterprise.ff4.Ff4RaceClock.igtFromClockBytes(
+                    frames = wram[0xA3].toInt(),
+                    secondsLow = wram[0xA4].toInt(),
+                    secondsHigh = wram[0xA5].toInt(),
+                    secondsHigh2 = wram[0xA6].toInt(),
                 )
                 raceClock.observeIgt(igt)
             }
