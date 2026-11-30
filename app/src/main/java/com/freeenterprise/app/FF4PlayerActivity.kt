@@ -53,8 +53,22 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
 
 
     private lateinit var surfaceView: SurfaceView
+    /** Two lines, top-left: the ROM's own clock and the run's real time. */
+    private var clockView: TextView? = null
+    private val raceClock = com.freeenterprise.ff4.Ff4RaceClock()
+    private var clockVisible = true
+    private val clockHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val clockTicker = object : Runnable {
+        override fun run() {
+            pollClock()
+            clockHandler.postDelayed(this, 1_000)
+        }
+    }
+
     private lateinit var root: FrameLayout
     private lateinit var padLayer: FrameLayout
+    /** The clock lives on its own layer: clearOverlay() must never take it away. */
+    private lateinit var clockLayer: FrameLayout
     private lateinit var overlayLayer: FrameLayout
     private var padControls: View? = null
     private var padView: com.freeenterprise.app.ff4ui.FF4TouchPadView? = null
@@ -101,6 +115,11 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
             descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         }
         root.addView(padLayer, matchParent())
+        clockLayer = FrameLayout(this).apply {
+            isClickable = false
+            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        }
+        root.addView(clockLayer, matchParent())
         overlayLayer = FrameLayout(this).apply { isClickable = false }
         root.addView(overlayLayer, matchParent())
         setContentView(root)
@@ -114,6 +133,7 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         }
         buildPadToggle()
         applyControlsVisibility()
+        buildClock()
     }
 
     // ------------------------------------------------------------ lifecycle
@@ -131,11 +151,20 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     override fun onPause() {
         super.onPause()
         session?.pause()
+        // Leaving the app stops the race clock; pausing inside the app does not, so there is
+        // no free time to think. The banked total survives the process.
+        raceClock.onHidden(android.os.SystemClock.elapsedRealtime())
+        clockHandler.removeCallbacks(clockTicker)
+        persistRaceClock()
     }
 
     override fun onResume() {
         super.onResume()
         if (!paused) session?.resume()
+        if (!raceClock.hasStarted) restoreRaceClock()
+        raceClock.onVisible(android.os.SystemClock.elapsedRealtime())
+        clockHandler.removeCallbacks(clockTicker)
+        clockHandler.post(clockTicker)
     }
 
     override fun onDestroy() {
@@ -423,6 +452,8 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
             hasState = state?.exists() == true,
             fastForward = fastForward,
             trackerKey = "L2",
+            clock = true,
+            clockVisible = clockVisible,
         )
         menu.submit(rows.toMenuItems(), pauseIndex) { index ->
             pauseIndex = index
@@ -433,6 +464,23 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
                 // reopen, so the row shows on/off
                 Ff4Action.TOGGLE_FAST_FORWARD -> { toggleFastForward(); openPause() }
                 Ff4Action.OPEN_TRACKER -> { closePause(); toggleTracker() }
+                Ff4Action.TOGGLE_CLOCK -> {
+                    // Show or hide the overlay only; the clock itself keeps running, because
+                    // hiding a clock must not stop a race.
+                    clockVisible = !clockVisible
+                    clockView?.visibility = if (clockVisible) View.VISIBLE else View.GONE
+                    closePause()
+                }
+                Ff4Action.RESET_RACE_CLOCK -> confirm(
+                    "Reset clock",
+                    "Start a new attempt?\nBoth clocks return to zero. A game reset does NOT " +
+                        "do this \u2014 it keeps the time.",
+                    "Reset clock"
+                ) {
+                    raceClock.reset(android.os.SystemClock.elapsedRealtime(), raceClock.igtSeconds)
+                    persistRaceClock()
+                    closePause()
+                }
                 Ff4Action.RESET_CORE -> confirm(
                     "Reset core",
                     "Reset the emulator?\nUnsaved progress since the last save state is lost.",
@@ -468,6 +516,84 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         clearOverlay()
         paused = false
         session?.resume()
+    }
+
+    /**
+     * The two-line clock, top-left.
+     *
+     * A View rather than pixels drawn into the emulator image: the render loop only repaints
+     * on input (the flicker fix), so anything painted there would not tick. Small text, the
+     * game font, read from the corner of the eye and out of the way of the picture.
+     */
+    private fun buildClock() {
+        val view = TextView(this).apply {
+            FF4Theme.applyText(this@FF4PlayerActivity, this, FF4Theme.textSmallPx(this@FF4PlayerActivity))
+            setTextColor(FF4Theme.WHITE)
+            setShadowLayer(2f, 1f, 1f, android.graphics.Color.BLACK)
+            setPadding(dp(10), dp(8), dp(10), dp(6))
+            isClickable = false
+            isFocusable = false
+            text = clockText(0L)
+        }
+        clockView = view
+        attachClock()
+    }
+
+    private fun attachClock() {
+        val view = clockView ?: return
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        clockLayer.addView(
+            view,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP or android.view.Gravity.START,
+            ),
+        )
+        view.visibility = if (clockVisible) View.VISIBLE else View.GONE
+    }
+
+    private fun clockText(rtaMs: Long): String =
+        "IGT  " + com.freeenterprise.ff4.Ff4RaceClock.format(raceClock.igtSeconds) + "\n" +
+            "RTA  " + com.freeenterprise.ff4.Ff4RaceClock.formatMs(rtaMs)
+
+    /** 1 Hz: read the ROM's clock, then repaint both lines. */
+    private fun pollClock() {
+        val session = session ?: return
+        val mono = android.os.SystemClock.elapsedRealtime()
+        if (!raceClock.hasStarted) raceClock.begin(mono, 0L)   // first frame of this attempt
+        session.readMemory(REGION_WRAM, 0x1600, 0x100) { data ->
+            val wram = data ?: ByteArray(0)
+            if (wram.size > 0xA6) {
+                val igt = com.freeenterprise.ff4.Ff4RaceClock.igtFromWram(
+                    seconds = wram[0xA3].toInt(),
+                    minutes = wram[0xA4].toInt(),
+                    hours = wram[0xA5].toInt(),
+                    hoursHigh = wram[0xA6].toInt(),
+                )
+                raceClock.observeIgt(igt)
+            }
+            runOnUiThread {
+                clockView?.text = clockText(raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()))
+            }
+        }
+        clockView?.text = clockText(raceClock.elapsedMs(mono))
+    }
+
+    // --- persistence: the banked total survives leaving the app ---
+    private fun raceClockPrefs() = getSharedPreferences("race_clock", MODE_PRIVATE)
+
+    private fun persistRaceClock() {
+        val seed = intent.getStringExtra("rom") ?: return
+        val p = raceClockPrefs()
+        p.edit().putLong("banked_$seed", raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()))
+            .apply()
+    }
+
+    private fun restoreRaceClock() {
+        val seed = intent.getStringExtra("rom") ?: return
+        val banked = raceClockPrefs().getLong("banked_$seed", 0L)
+        if (banked > 0L) raceClock.adoptBanked(banked)
     }
 
     private fun showError(message: String) {

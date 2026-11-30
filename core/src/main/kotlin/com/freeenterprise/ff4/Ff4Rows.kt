@@ -34,6 +34,7 @@ enum class Ff4Action {
     OPEN_SEED_LIBRARY, GENERATE_AGAIN,
     // In-game menu
     RESUME, SAVE_STATE, LOAD_STATE, TOGGLE_FAST_FORWARD, OPEN_TRACKER, RESET_CORE,
+    TOGGLE_CLOCK, RESET_RACE_CLOCK,
     EXIT_TO_SESSIONS,
     // Shared by several screens
     BACK,
@@ -132,13 +133,30 @@ object Ff4Rows {
         hasState: Boolean,
         fastForward: Boolean,
         trackerKey: String,
-    ): List<Ff4Row> = listOf(
-        Ff4Row("Resume", action = Ff4Action.RESUME),
-        Ff4Row("Save State", action = Ff4Action.SAVE_STATE),
-        Ff4Row("Load State", if (hasState) "load" else "none", enabled = hasState, action = Ff4Action.LOAD_STATE),
-        Ff4Row("Fast-forward", if (fastForward) "on" else "off", action = Ff4Action.TOGGLE_FAST_FORWARD),
-        Ff4Row("Checks tracker", trackerKey, action = Ff4Action.OPEN_TRACKER),
-        Ff4Row("Reset Core", action = Ff4Action.RESET_CORE),
-        Ff4Row("Exit to sessions", action = Ff4Action.EXIT_TO_SESSIONS),
-    )
+        /**
+         * Only where an in-game clock exists. The desktop build has no overlay yet, so it
+         * leaves these two rows out rather than offering switches that do nothing.
+         */
+        clock: Boolean = false,
+        clockVisible: Boolean = true,
+    ): List<Ff4Row> = buildList {
+        add(Ff4Row("Resume", action = Ff4Action.RESUME))
+        add(Ff4Row("Save State", action = Ff4Action.SAVE_STATE))
+        add(
+            Ff4Row(
+                "Load State",
+                if (hasState) "load" else "none",
+                enabled = hasState,
+                action = Ff4Action.LOAD_STATE,
+            )
+        )
+        add(Ff4Row("Fast-forward", if (fastForward) "on" else "off", action = Ff4Action.TOGGLE_FAST_FORWARD))
+        add(Ff4Row("Checks tracker", trackerKey, action = Ff4Action.OPEN_TRACKER))
+        if (clock) {
+            add(Ff4Row("Clock", if (clockVisible) "on" else "off", action = Ff4Action.TOGGLE_CLOCK))
+            add(Ff4Row("Reset clock", action = Ff4Action.RESET_RACE_CLOCK))
+        }
+        add(Ff4Row("Reset Core", action = Ff4Action.RESET_CORE))
+        add(Ff4Row("Exit to sessions", action = Ff4Action.EXIT_TO_SESSIONS))
+    }
 }

@@ -282,6 +282,34 @@ has "$J/ff4ui/FF4Menu.kt" 'if (row.height <= 0 || scroll.height <= 0) return' \
     "and never scrolls against an unmeasured row"
 hasnot "$J/ff4ui/FF4Menu.kt" 'row.top - (parent.height - row.height) / 2' \
     "the stale pre-layout scroll target is gone"
+# The race clock: IGT from the ROM, RTA from monotonic time, and pausing must not buy
+# free time. The overlay needs its own layer so clearing the pause/tracker overlay cannot
+# remove it, and it must be small FF4 text in the top-left corner.
+has "$J/FF4PlayerActivity.kt" 'private lateinit var clockLayer' \
+    "the clock has a layer of its own"
+has "$J/FF4PlayerActivity.kt" 'clockLayer.addView' \
+    "and is attached there, not to the pause overlay"
+has "$J/FF4PlayerActivity.kt" 'Gravity.TOP or android.view.Gravity.START' \
+    "it sits in the top-left corner"
+has "$J/FF4PlayerActivity.kt" 'FF4Theme.textSmallPx' \
+    "in small FF4 text"
+has "$J/FF4PlayerActivity.kt" 'IGT  ' "and shows IGT"
+has "$J/FF4PlayerActivity.kt" 'RTA  ' "and RTA"
+has "$J/FF4PlayerActivity.kt" 'postDelayed(this, 1_000)' "updated once a second"
+has "$J/FF4PlayerActivity.kt" 'REGION_WRAM, 0x1600, 0x100' \
+    "IGT read from the ROM's own clock bytes"
+has "$J/FF4PlayerActivity.kt" 'raceClock.onHidden' \
+    "the clock stops only when the app is left"
+has "$J/FF4PlayerActivity.kt" 'Ff4Action.RESET_RACE_CLOCK ->' \
+    "an explicit row starts a new attempt"
+hasnot "$J/FF4PlayerActivity.kt" 'fun onHidden' "no hidden reset hook"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4RaceClock.kt 'fun elapsedMs' \
+    "the clock is a portable state machine"
+has core/src/test/kotlin/com/freeenterprise/ff4/Ff4RaceClockTest.kt 'pausedTimeStillCounts' \
+    "and a test pins that pausing does not stop it"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4Rows.kt 'Reset clock' \
+    "the pause menu can start a new attempt"
+
 # FlagSession is read by generation and by the next editor visit, and the engine
 # round-trip that writes it is debounced and asynchronous: publishing only there made a
 # just-enabled flag vanish if the player backed out within that window.

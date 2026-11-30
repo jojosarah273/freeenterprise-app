@@ -184,3 +184,24 @@ Device-free tests, all on the JVM with a fake clock:
 7. Desktop: same `:core`, same strings, drawn on the Swing surface.
 
 Steps 1–3 are small and immediately useful, and nothing later changes their behaviour.
+
+## 11. First test build — what shipped, and one policy change
+
+Build `0.1.26-dev.clock.2` (versionCode 83) implements steps 1–3 of §10 with one deliberate
+departure from §7: **the clock keeps running while the game is paused**. Pausing to think must
+not buy free time, so the in-app pause menu and the checks tracker count. Only leaving the app
+freezes it, and the banked total is persisted per ROM, so returning continues rather than
+restarts.
+
+Shipped:
+
+* `Ff4RaceClock` in `:core` — pure state machine, `H:MM:SS` formatting, ROM-clock decoding,
+  with eleven JVM tests including `pausedTimeStillCounts`;
+* a two-line overlay, top-left, small FF4 text, updated once a second from
+  `readMemory(REGION_WRAM, 0x1600, 0x100)` — IGT above, RTA below;
+* the overlay lives on its own layer, because the pause and tracker screens clear theirs;
+* auto-start on the first frame after the screen appears, and `Clock on/off` plus
+  `Reset clock` rows in the pause menu (desktop omits both until it has an overlay).
+
+Not yet: reset detection and the event log, finish detection (`$01B7`), `SeedMeta` fields and
+the export line. Those are steps 4–7 and none of them change what this build does.
