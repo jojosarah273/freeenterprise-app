@@ -258,3 +258,28 @@ Verified end to end **with the engine extracted from the APK**: generation succe
 manifest regions match, `0x0AB303 = 04`, palette 4 = `000000001f3f5b26bd108f6d7b339412`, and
 the strength-ring / Zeus-gauntlet rows list `golbez`. VersionCode 78 means `.engine_version`
 no longer matches, so every install re-extracts the new engine.
+
+## 15. Engine bundle updated to upstream aee28dc — the palette fix rides in the manifest
+
+`aee28dc` ("Repoint Paladin Cecil to spare palette and restore Enterprise palette") changes
+**only** `LOCKED_MANIFEST.json`, the spec and the verifier — no engine code. That is enough,
+because `FreeEnt/golbez_lock.py` applies the manifest's `patches` group to the ROM during
+generation (`patch_list()`), so the manifest *is* the fix.
+
+What moved:
+
+| Region | Before (c0898af) | Now (aee28dc) |
+| --- | --- | --- |
+| `player_palette_pcecil` `0x0AB303` | `04` | **`07`** |
+| Paladin Cecil colours | `0x068040` | **`0x068070`** (vanilla `pc3`) |
+| `0x068040` | pc3 colours | **Enterprise airship palette** |
+
+Verified by generating from the **engine extracted out of the finished APK**: status ok, no
+dropped flags, **24/24** manifest regions match, `0x0AB303 = 07`, palette 7 =
+`000000001f3f5b26bd108f6d7b339412`, palette 4 = `00000000ff7f7f027f027901ff2f4a29`.
+
+The earlier rounds' finding still holds: check by hand that the invalid-key fix survived, since
+upstream does not carry it. It did (`generator.py` length check, `rescript.py` `report_key`),
+as did the equipment rows from `b7db53e`.
+
+VersionCode 79 so `.engine_version` mismatches and every install re-extracts.
