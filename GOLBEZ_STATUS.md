@@ -283,3 +283,28 @@ upstream does not carry it. It did (`generator.py` length check, `rescript.py` `
 as did the equipment rows from `b7db53e`.
 
 VersionCode 79 so `.engine_version` mismatches and every install re-extracts.
+
+## 16. Engine bundle updated to upstream 59d09a1 — the palette slot was reverted
+
+Upstream walked the Paladin Cecil palette back again: `e27125b` reverted the slot-7
+experiment as unsafe and `59d09a1` settled on **pc0**. Both commits touch only the manifest,
+the spec and the verifier; the generator applies the manifest's `patches` group
+(`golbez_lock.patch_list()`), so the manifest remains the whole change.
+
+| Region | aee28dc | 59d09a1 |
+| --- | --- | --- |
+| `player_palette_pcecil` `0x0AB303` | `07` | **`00`** (pc0 — closest existing palette) |
+| `palette7_pcecil` | pc3 colours | removed (palette 7 back to vanilla) |
+| `palette4_enterprise` | Enterprise colours | removed (palette 4 back to vanilla) |
+| Patches verified | 6 | 4 |
+
+Verified as before, with the base ROM as the oracle for the palettes: status ok, no dropped
+flags, **22/22** manifest regions match, `0x0AB303 = 00`, and palettes 0, 4 and 7 are byte-for-byte
+identical to the base ROM — so Enterprise, Big Whale and the rest are untouched.
+
+The only map-palette bytes that still differ from the base ROM are palette 3 at `0x068030` and
+palette 14 at `0x0680E0` — the two locked `working_map_pal` blobs, i.e. Golbez's own field
+palette. That is the lock working, not a leak.
+
+Also confirmed in the shipped APK: engine `59d09a1`, 4 patches, `items.csvdb` still carries the
+`b7db53e` equipment rows, and the invalid-key fix is still in `rescript.py`.

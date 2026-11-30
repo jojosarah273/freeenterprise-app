@@ -4,7 +4,7 @@
   "version": "4.6.0",
   "fork": "open",
   "upstream": "https://github.com/jojosarah273/FreeEnterprise4-Golbez",
-  "upstream_commit": "aee28dc0357d6bbeed47ba73b40f98825aeb9073",
+  "upstream_commit": "59d09a1d947bbd0cf8525d333f75ffa4409f6531",
   "replaces": "FuSoYa with a playable Golbez (locked surface, see GOLBEZ_LOCKED_SPEC.md)",
-  "adds": "Tmintier, NPC field sprite, White removed from the job menu, one battle palette for every Golbez slot, Strength Ring and Zeus Gauntlet equippable, Paladin Cecil on spare palette 7 with palette 4 restored to the Enterprise"
+  "adds": "Tmintier, NPC field sprite, White removed from the job menu, one battle palette for every Golbez slot, Strength Ring and Zeus Gauntlet equippable, Paladin Cecil on pc0 with all eight map palettes left vanilla"
 }

@@ -122,53 +122,9 @@
     "player_palette_pcecil": {
       "address": 701187,
       "data": [
-        7
+        0
       ],
-      "purpose": "Paladin Cecil (job 0x09) field palette -> palette 7"
-    },
-    "palette7_pcecil": {
-      "address": 426096,
-      "data": [
-        0,
-        0,
-        0,
-        0,
-        31,
-        63,
-        91,
-        38,
-        189,
-        16,
-        143,
-        109,
-        123,
-        51,
-        148,
-        18
-      ],
-      "purpose": "palette 7 = vanilla Paladin Cecil (pc3) colors; palette 4 remains Enterprise"
-    },
-    "palette4_enterprise": {
-      "address": 426048,
-      "data": [
-        0,
-        0,
-        0,
-        0,
-        255,
-        127,
-        127,
-        2,
-        127,
-        2,
-        121,
-        1,
-        255,
-        47,
-        74,
-        41
-      ],
-      "purpose": "keep the Enterprise airship palette at slot 4"
+      "purpose": "Paladin Cecil (job 0x09) uses the closest existing character palette: pc0"
     }
   }
 }
