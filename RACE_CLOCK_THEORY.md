@@ -259,3 +259,11 @@ Two bugs were caught by the tests while writing it:
 `fastForwardAccruesFasterButLeavesRtaAlone` pins it: 10 s normal then 10 s at 3× gives RTA
 0:00:20 and FTA 0:00:40, and `fastForwardTimeIsNotBankedWhileTheAppIsAway` pins that the away
 gap still adds nothing.
+
+## 14. Overlay order
+
+Top to bottom the clocks read **IGT, FTA, RTA**, at the user's request: game time first, then the
+fast-forward-adjusted total, then real time last — the number that decides a race sits nearest
+the picture. An invariant parses the concatenation in `clockText` and fails if the order
+changes; it was verified by reintroducing the old order and watching it fail, so it is not
+decoration.

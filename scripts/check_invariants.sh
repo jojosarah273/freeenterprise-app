@@ -296,6 +296,15 @@ has "$J/FF4PlayerActivity.kt" 'FF4Theme.textSmallPx' \
 has "$J/FF4PlayerActivity.kt" 'IGT  ' "and shows IGT"
 has "$J/FF4PlayerActivity.kt" 'RTA  ' "and RTA"
 has "$J/FF4PlayerActivity.kt" 'FTA  ' "and FTA under them"
+# The order is a user decision: IGT, then FTA, then RTA.
+python3 - <<'PY' || bad "the clocks read IGT, FTA, RTA top to bottom"
+import re, sys
+src = open("app/src/main/java/com/freeenterprise/app/FF4PlayerActivity.kt").read()
+m = re.search(r'return "IGT  " \+ igt \+.*?return', src, re.S)
+order = re.findall(r'"(IGT|FTA|RTA)  "', src[src.index('return "IGT  "'): src.index('return "IGT  "') + 400])
+sys.exit(0 if order[:3] == ['IGT', 'FTA', 'RTA'] else 1)
+PY
+ok "the clocks read IGT, FTA, RTA top to bottom"
 has "$J/FF4PlayerActivity.kt" 'raceClock.fastForwardMultiplier = 3' \
     "FTA uses the phone's real fast-forward rate"
 has "$J/FF4PlayerActivity.kt" 'raceClock.setFastForward' \

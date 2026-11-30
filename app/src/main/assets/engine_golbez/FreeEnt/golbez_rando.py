@@ -51,6 +51,7 @@ def apply(env):
         '#Ice1', '#Ice2', '#Ice3',
         '#Lit1', '#Lit2', '#Lit3',
         '#Virus',
+        '#Venom',
         '#Warp'
     ]
     learned_black = [

@@ -416,3 +416,17 @@ Synced `golbez_rando.py`, `rewards.py`, `LOCKED_MANIFEST.json` and `charitem_G.b
 
 Verified: canonical and `Kmoon` generations both clean with no dropped flags, and the canonical
 ROM matches **22/22** manifest regions (level pointer `6FC3`, Cecil on pc0).
+
+## 21. Engine bundle updated to upstream 429bff8 — Venom and Warp
+
+One commit: `429bff8` adds **Venom** to Golbez's starting black magic alongside the Warp added in
+`213b001`, and updates the spell table blob that the lock writes (`spells_G.bin`, `0x07C700`,
+544 bytes).
+
+Synced `golbez_rando.py`, `golbez_reference/spells_G.bin` and `LOCKED_MANIFEST.json`. No change
+to `generator.py`, so the invalid-key length check survives, and `rewards.py` keeps upstream's
+own Ribbon fix.
+
+Verified: canonical generation clean with no dropped flags, **22/22** manifest regions, and the
+`spells_G.bin` region in the built ROM hashes to the manifest's value — in the bundle and in the
+engine extracted from the finished APK. Both `#Venom` and `#Warp` are in the kit.

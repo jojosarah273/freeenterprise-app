@@ -563,9 +563,11 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         }
         val rta = com.freeenterprise.ff4.Ff4RaceClock.formatMs(rtaMs)
         val fta = com.freeenterprise.ff4.Ff4RaceClock.formatMs(ftaMs)
+        // Order is deliberate: game time, then the fast-forward-adjusted total, then real
+        // time last - the number that decides a race sits at the bottom, nearest the picture.
         return "IGT  " + igt + "\n" +
-            "RTA  " + rta + "\n" +
-            "FTA  " + fta
+            "FTA  " + fta + "\n" +
+            "RTA  " + rta
     }
 
     /** 1 Hz: read the ROM's clock, then repaint both lines. */
