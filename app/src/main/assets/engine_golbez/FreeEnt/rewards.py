@@ -233,9 +233,37 @@ class ItemReward(Reward):
     def encode(self):
         encoding = super().encode()
         if type(self.item) is str:
-            return [databases.get_items_dbview().find_one(lambda it: it.const == self.item).code, encoding[1]]
+            return [item_code(self.item), encoding[1]]
         else:
             return encoding
+
+
+# Two moon-boss reward slots both hold a Ribbon: they need DISTINCT names to stay distinct
+# keys in MOON_BOSS_ITEMS (Reward compares by item), but only one Ribbon exists in the item
+# database. Before this alias existed, encoding either one looked up a name that was never
+# in items.csvdb, find_one returned None, and the build died with the useless
+# "'NoneType' object has no attribute 'code'" - reachable with Kmoon ("Mix with moon boss
+# rewards") whenever those two rewards were placed.
+_ITEM_CONST_ALIASES = {
+    '#item.Ribbon_1': '#item.Ribbon',
+    '#item.Ribbon_2': '#item.Ribbon',
+}
+
+
+def item_code(const):
+    """Item code for a const name, with the pseudo-consts resolved.
+
+    Raises a named error rather than dereferencing None: a missing name is a data bug and
+    should read like one.
+    """
+    wanted = _ITEM_CONST_ALIASES.get(const, const)
+    entry = databases.get_items_dbview().find_one(lambda it: it.const == wanted)
+    if entry is None:
+        raise RuntimeError(
+            f"item database has no entry for {const!r}"
+            + (f" (aliased to {wanted!r})" if wanted != const else "")
+        )
+    return entry.code
 
 def KeyItemReward(item):
     return ItemReward(item, True)

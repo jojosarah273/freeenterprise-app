@@ -364,3 +364,40 @@ all succeed with no dropped flags and no warnings; the canonical ROM matches **2
 regions, level pointer `6FC3`, Cecil on pc0; `items.csvdb` carries 8 Void/Abyss rows and 6
 Darkness rows. Then the same generation from the **engine extracted out of the APK**: ok,
 22/22 regions.
+
+## 19. "'NoneType' object has no attribute 'code'" — a dangling item name (fixed)
+
+Reported after the 2f22726 update. Not caused by it: the fork has carried this since its first
+commit (830edf6), and this build happened to place the reward that triggers it.
+
+`core_rando.py` keys the moon-boss rewards by `ItemReward`, which compares by item, so the two
+Ribbon slots need **distinct** names to stay distinct dictionary keys:
+
+```python
+ItemReward('#item.Ribbon_1') : RewardSlot.lunar_boss_4_item_1
+ItemReward('#item.Ribbon_2') : RewardSlot.lunar_boss_4_item_2
+```
+
+Neither name has ever existed in `items.csvdb` — only `#item.Ribbon` does. `ItemReward.encode()`
+called `find_one(...).code` on the result, so the moment one of those two rewards was placed the
+build died with `'NoneType' object has no attribute 'code'`, naming neither the item nor the
+reason. Reachable through `Kmoon` ("Mix with moon boss rewards"), and seed-dependent: eight
+consecutive `Kmoon` seeds pass before one places them, which is why it looked intermittent.
+
+Fixed in `rewards.py` with an alias table that resolves the two pseudo-consts to `#item.Ribbon`
+(ROM code 124) while keeping the dictionary keys distinct, plus a named error for any future
+dangling name:
+
+```
+RuntimeError: item database has no entry for '#item.NoSuchThing'
+```
+
+A scan of every `#namespace.name` reference against every `.csvdb` confirms these two were the
+only dangling names in the whole engine.
+
+Verified: `Ribbon_1`/`Ribbon_2` encode to `[124, 0]`; the two `ItemReward` objects remain
+distinct dict keys; `Kmoon` seeds generate cleanly with Ribbon in both pillar slots; the canonical
+build still matches 22/22 manifest regions. Checked again with the engine extracted from the
+shipped APK.
+
+Patch for upstream: `GOLBEZ_MOON_RIBBON_FIX.patch`.
