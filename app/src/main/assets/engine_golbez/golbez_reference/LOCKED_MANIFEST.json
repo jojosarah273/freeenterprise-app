@@ -41,7 +41,7 @@
     "levelptr_G.bin": {
       "address": 505124,
       "size": 2,
-      "sha256": "17c467daad8cffb54f967a0cb31a02d3fd8ce23e70aebab8ce7a17e66c2cf18b"
+      "sha256": "14e7ee7d943561b4f36c3b6ee3c444e492bef79d1c81584b1abcdfad54068971"
     },
     "charitem_G.bin": {
       "address": 495728,
@@ -56,7 +56,7 @@
     "levelup_G.bin": {
       "address": 508928,
       "size": 256,
-      "sha256": "3d6876a0146de8576eb2395a858de1213d1b92c65b779df3a331cfd5a4584546"
+      "sha256": "9a83f33bf1889b9fcfef1013c2276929d05e2751a00d380ef1b43a5f6d4ba446"
     },
     "stats_G.bin": {
       "address": 502400,

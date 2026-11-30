@@ -308,3 +308,30 @@ palette. That is the lock working, not a leak.
 
 Also confirmed in the shipped APK: engine `59d09a1`, 4 patches, `items.csvdb` still carries the
 `b7db53e` equipment rows, and the invalid-key fix is still in `rescript.py`.
+
+## 17. Engine bundle updated to upstream 4476c93 — custom Golbez level curve
+
+Unlike the palette rounds, this one changes real data: `golbez_reference/levelptr_G.bin`
+(pointer `0x7B524`, now `6F C3`) and `golbez_reference/levelup_G.bin` (256 bytes at `0x7C400`,
+the custom table for the upper levels), both blobs that `golbez_lock.apply()` writes into every
+generated ROM. The manifest's sha256s and the spec moved with them.
+
+Previous bundles pointed Golbez at FuSoYa's level-50 table and left `0x7C400` as `FF` (unused).
+Measured on this build:
+
+| Check | Result |
+| --- | --- |
+| Manifest regions | **22/22** match |
+| Level pointer `0x7B524` | `6F C3` (was `67 C2`) |
+| `0x7C400` contents | populated; base ROM there is all `FF` |
+| Custom rows drawn from vanilla records | **39 of 64** rows appear verbatim in the base ROM's level-data area |
+| First twelve rows | consecutive vanilla rows at `0x7C0A1`, `0x7C0A5`, … (character index 11's table) |
+
+So the table demonstrably reuses existing character records rather than invented numbers, which
+is what the spec means by "Cecil's records for levels 30–49 and FuSoYa's for 50–69". Honest
+limitation: the EXP column's byte layout was not decoded independently here — the row-layout
+guesses (LE24/BE24/LE32) were all non-monotonic, so full validation of the EXP thresholds would
+need the disassembly's table format. The bytes themselves are upstream's, verified by sha.
+
+Verified with the engine extracted from the finished APK: generation succeeds, 22/22 regions,
+`0x7B524 = 6FC3`.
