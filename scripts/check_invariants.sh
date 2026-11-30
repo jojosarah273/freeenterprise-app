@@ -295,6 +295,15 @@ has "$J/FF4PlayerActivity.kt" 'FF4Theme.textSmallPx' \
     "in small FF4 text"
 has "$J/FF4PlayerActivity.kt" 'IGT  ' "and shows IGT"
 has "$J/FF4PlayerActivity.kt" 'RTA  ' "and RTA"
+has "$J/FF4PlayerActivity.kt" 'FTA  ' "and FTA under them"
+has "$J/FF4PlayerActivity.kt" 'raceClock.fastForwardMultiplier = 3' \
+    "FTA uses the phone's real fast-forward rate"
+has "$J/FF4PlayerActivity.kt" 'raceClock.setFastForward' \
+    "and follows the fast-forward toggle"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4RaceClock.kt 'fun fastElapsedMs' \
+    "FTA is computed, not guessed"
+has core/src/test/kotlin/com/freeenterprise/ff4/Ff4RaceClockTest.kt 'fastForwardAccruesFasterButLeavesRtaAlone' \
+    "and a test pins RTA real / FTA multiplied"
 has "$J/FF4PlayerActivity.kt" 'postDelayed(this, 1_000)' "updated once a second"
 has "$J/FF4PlayerActivity.kt" 'REGION_WRAM, 0x1600, 0x100' \
     "IGT read from the ROM's own clock bytes"

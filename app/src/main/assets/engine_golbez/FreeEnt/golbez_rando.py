@@ -50,7 +50,8 @@ def apply(env):
         '#Fire1', '#Fire2', '#Fire3',
         '#Ice1', '#Ice2', '#Ice3',
         '#Lit1', '#Lit2', '#Lit3',
-        '#Virus'
+        '#Virus',
+        '#Warp'
     ]
     learned_black = [
         (32, '#Psych'),

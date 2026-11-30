@@ -100,6 +100,58 @@ class Ff4RaceClockTest {
     }
 
     @Test
+    fun fastForwardAccruesFasterButLeavesRtaAlone() {
+        val c = Ff4RaceClock()
+        c.fastForwardMultiplier = 3            // what the phone actually runs
+        c.begin(monoMs = 0, igt = 0)
+        // 10 s of normal play
+        c.setFastForward(false, monoMs = 10_000)
+        assertEquals("RTA is real time", 10_000L, c.elapsedMs(10_000))
+        assertEquals("FTA equals RTA while fast-forward is off", 10_000L, c.fastElapsedMs(10_000))
+        // then 10 s with fast-forward held: the game sees 30 s, the player waited 10
+        c.setFastForward(true, monoMs = 10_000)
+        assertEquals(20_000L, c.elapsedMs(20_000))
+        assertEquals("10 s at 3x is 30 s of game time", 40_000L, c.fastElapsedMs(20_000))
+        // and it stops when released
+        c.setFastForward(false, monoMs = 20_000)
+        assertEquals(25_000L, c.elapsedMs(25_000))
+        assertEquals(45_000L, c.fastElapsedMs(25_000))
+    }
+
+    @Test
+    fun ftaMatchesRtaWhenFastForwardIsNeverUsed() {
+        val c = Ff4RaceClock()
+        c.begin(monoMs = 0, igt = 0)
+        assertEquals(c.elapsedMs(45_000), c.fastElapsedMs(45_000))
+    }
+
+    @Test
+    fun fastForwardTimeIsNotBankedWhileTheAppIsAway() {
+        val c = Ff4RaceClock()
+        c.fastForwardMultiplier = 4            // the desktop's rate
+        c.begin(monoMs = 0, igt = 0)
+        c.setFastForward(true, monoMs = 0)
+        c.onHidden(monoMs = 5_000)             // 5 s at 4x = 20 s of game time
+        assertEquals(5_000L, c.elapsedMs(60_000))
+        assertEquals("the away gap adds nothing", 20_000L, c.fastElapsedMs(60_000))
+        c.onVisible(monoMs = 60_000)
+        // fast-forward was never released, so the open interval accrues at 4x again
+        assertEquals("5 s banked plus 5 s more", 10_000L, c.elapsedMs(65_000))
+        assertEquals("20 s banked fast plus 5 s real and 15 s extra", 40_000L, c.fastElapsedMs(65_000))
+    }
+
+    @Test
+    fun aNewAttemptClearsTheFastForwardTotal() {
+        val c = Ff4RaceClock()
+        c.begin(monoMs = 0, igt = 0)
+        c.setFastForward(true, monoMs = 0)
+        c.fastElapsedMs(10_000)
+        c.reset(monoMs = 10_000, igt = 0)
+        assertEquals(0L, c.elapsedMs(10_000))
+        assertEquals(0L, c.fastElapsedMs(10_000))
+    }
+
+    @Test
     fun formatsHoursWithoutWrapping() {
         assertEquals("0:00:00", Ff4RaceClock.format(0))
         assertEquals("0:00:59", Ff4RaceClock.format(59))

@@ -401,3 +401,18 @@ build still matches 22/22 manifest regions. Checked again with the engine extrac
 shipped APK.
 
 Patch for upstream: `GOLBEZ_MOON_RIBBON_FIX.patch`.
+
+## 20. Engine bundle updated to upstream 213b001 — and upstream took the Ribbon fix
+
+Four commits: `c6e615f` puts the Darkness base kit into Golbez's initial-equipment table,
+`d4dd34e` cleans repurposed gear out of every actor's initial equipment, `213b001` adds Warp to
+his starting black magic, and `3344669` is **our Ribbon patch** (`GOLBEZ_MOON_RIBBON_FIX.patch`)
+applied upstream almost verbatim — so `rewards.py` now arrives with the fix natively and our
+local copy was replaced rather than re-patched.
+
+Synced `golbez_rando.py`, `rewards.py`, `LOCKED_MANIFEST.json` and `charitem_G.bin`.
+`generator.py` did not change this round, so the invalid-key length check is still in place
+(verified in the shipped APK along with the Ribbon fix and `#Warp`).
+
+Verified: canonical and `Kmoon` generations both clean with no dropped flags, and the canonical
+ROM matches **22/22** manifest regions (level pointer `6FC3`, Cecil on pc0).

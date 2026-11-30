@@ -29,10 +29,44 @@ class Ff4RaceClock {
         private set
 
     private var bankedMs = 0L
+    /**
+     * Extra milliseconds fast-forward has bought: while it is on, the game consumes
+     * [fastForwardMultiplier] seconds per real second, so FTA = RTA + this.
+     */
+    private var bankedFastMs = 0L
+    private var fastForward = false
     private var anchorMonoMs = 0L
     private var visible = false
     private var started = false
     private var finishedMs: Long? = null
+
+    /**
+     * How many game seconds pass per real second while fast-forward is held. The platforms
+     * differ (the phone runs 3x, the desktop 4x), so the caller states it rather than the
+     * clock assuming one.
+     */
+    var fastForwardMultiplier: Int = 3
+
+    /** Fast-forward is on: the extra time starts accruing from this moment. */
+    fun setFastForward(on: Boolean, monoMs: Long) {
+        if (on == fastForward) return
+        // Close the interval under the old rate before switching, or the time spent in it
+        // would be dropped from both clocks when the anchor moves.
+        if (started && finishedMs == null && visible) {
+            bankFast(monoMs)
+            bankedMs += (monoMs - anchorMonoMs).coerceAtLeast(0L)
+        }
+        fastForward = on
+        anchorMonoMs = monoMs
+    }
+
+    val isFastForwarding: Boolean get() = fastForward
+
+    private fun bankFast(monoMs: Long) {
+        if (!fastForward) return
+        val extra = (monoMs - anchorMonoMs).coerceAtLeast(0L) * (fastForwardMultiplier - 1)
+        if (extra > 0) bankedFastMs += extra
+    }
 
     val hasStarted: Boolean get() = started
     val isFinished: Boolean get() = finishedMs != null
@@ -44,6 +78,8 @@ class Ff4RaceClock {
     fun begin(monoMs: Long, igt: Long) {
         if (started && finishedMs == null) return
         bankedMs = 0L
+        bankedFastMs = 0L
+        finishedFastMs = null
         anchorMonoMs = monoMs
         igtAtStartSeconds = igt
         igtSeconds = igt
@@ -58,8 +94,9 @@ class Ff4RaceClock {
      * app freezes the clock rather than losing it. Marks the attempt as started, which also
      * stops [begin] from zeroing the banked time on the next frame.
      */
-    fun adoptBanked(bankedMs: Long) {
+    fun adoptBanked(bankedMs: Long, bankedFastMs: Long = 0L) {
         this.bankedMs = bankedMs.coerceAtLeast(0L)
+        this.bankedFastMs = bankedFastMs.coerceAtLeast(0L)
         anchorMonoMs = 0L
         visible = false
         started = true
@@ -95,7 +132,10 @@ class Ff4RaceClock {
     /** The play screen left the foreground: stop the clock and bank what it earned. */
     fun onHidden(monoMs: Long) {
         if (!visible) return
-        if (started && finishedMs == null) bankedMs += (monoMs - anchorMonoMs).coerceAtLeast(0L)
+        if (started && finishedMs == null) {
+            bankFast(monoMs)
+            bankedMs += (monoMs - anchorMonoMs).coerceAtLeast(0L)
+        }
         visible = false
     }
 
@@ -107,9 +147,27 @@ class Ff4RaceClock {
         return bankedMs + (monoMs - anchorMonoMs).coerceAtLeast(0L)
     }
 
+    /**
+     * FTA: RTA plus the extra the game gained while fast-forward was held. With
+     * fast-forward off it equals RTA, which is what makes it readable at a glance.
+     */
+    fun fastElapsedMs(monoMs: Long): Long {
+        if (finishedMs != null) return finishedFastMs ?: finishedMs!!
+        if (!started) return 0L
+        var total = bankedFastMs
+        if (visible) {
+            val open = (monoMs - anchorMonoMs).coerceAtLeast(0L)
+            total += if (fastForward) open * (fastForwardMultiplier - 1) else 0L
+        }
+        return elapsedMs(monoMs) + total
+    }
+
     /** A fresh attempt: both numbers start again from here. */
     fun reset(monoMs: Long, igt: Long) {
         bankedMs = 0L
+        bankedFastMs = 0L
+        finishedFastMs = null
+        fastForward = false
         anchorMonoMs = monoMs
         igtAtStartSeconds = igt
         igtSeconds = igt
@@ -121,12 +179,15 @@ class Ff4RaceClock {
         lastIgtSample = -1L
     }
 
-    /** Freeze RTA. A second finish is ignored, so a double A press cannot lose the first. */
+    /** Freeze RTA and FTA. A second finish is ignored, so a double A press cannot lose it. */
     fun finish(monoMs: Long) {
         if (!started || finishedMs != null) return
+        finishedFastMs = fastElapsedMs(monoMs)
         finishedMs = elapsedMs(monoMs)
         visible = false
     }
+
+    private var finishedFastMs: Long? = null
 
     companion object {
         /**

@@ -553,7 +553,7 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         view.visibility = if (clockVisible) View.VISIBLE else View.GONE
     }
 
-    private fun clockText(rtaMs: Long): String {
+    private fun clockText(rtaMs: Long, ftaMs: Long = rtaMs): String {
         // Until the ROM clock moves there is nothing meaningful to show: the bytes hold
         // whatever the boot left behind, so an em dash is honest and a number is not.
         val igt = if (raceClock.igtIsLive) {
@@ -561,8 +561,11 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         } else {
             "\u2014"
         }
+        val rta = com.freeenterprise.ff4.Ff4RaceClock.formatMs(rtaMs)
+        val fta = com.freeenterprise.ff4.Ff4RaceClock.formatMs(ftaMs)
         return "IGT  " + igt + "\n" +
-            "RTA  " + com.freeenterprise.ff4.Ff4RaceClock.formatMs(rtaMs)
+            "RTA  " + rta + "\n" +
+            "FTA  " + fta
     }
 
     /** 1 Hz: read the ROM's clock, then repaint both lines. */
@@ -584,10 +587,11 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
                 raceClock.observeIgt(igt)
             }
             runOnUiThread {
-                clockView?.text = clockText(raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()))
+                val now = android.os.SystemClock.elapsedRealtime()
+                clockView?.text = clockText(raceClock.elapsedMs(now), raceClock.fastElapsedMs(now))
             }
         }
-        clockView?.text = clockText(raceClock.elapsedMs(mono))
+        clockView?.text = clockText(raceClock.elapsedMs(mono), raceClock.fastElapsedMs(mono))
     }
 
     // --- persistence: the banked total survives leaving the app ---
@@ -882,6 +886,11 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     private fun toggleFastForward() {
         fastForward = !fastForward
         session?.setFastForward(fastForward)
+        // FTA follows the emulator's real rate: EmulatorSession runs 3x while held, so
+        // one real second is three seconds of game. Stated here rather than assumed by
+        // the clock, because the desktop build runs 4x.
+        raceClock.fastForwardMultiplier = 3
+        raceClock.setFastForward(fastForward, android.os.SystemClock.elapsedRealtime())
         updateFastForwardButton()   // the FF button turns yellow while active
     }
 

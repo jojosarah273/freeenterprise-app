@@ -233,3 +233,29 @@ The display now decodes `65536·$16A6 + 256·$16A5 + $16A4`, ignores the frame b
 whatever the boot left behind. Two tests pin it: `decodesTheClockAsATotalSecondCounter` (frames
 are never seconds; 61 does not wrap; 256 and 65536 carry) and
 `igtStaysHiddenUntilTheClockActuallyRuns`.
+
+## 13. FTA — a third clock, at the rate fast-forward actually runs
+
+Requested as "the rta clock at the same multiplier whenever fast forward is on", shown under
+RTA as FTA. RTA stays real time (a race is measured in seconds the player waited); FTA is game
+time bought by fast-forward:
+
+```
+FTA = RTA + Σ (interval × (multiplier − 1)) over intervals where fast-forward was on
+```
+
+With fast-forward off they read the same, which makes the difference visible the moment it is
+used. The multiplier is **not** assumed: the phone runs 3× (`EmulatorSession`: `extra = 2`, "3x
+while held") and the desktop runs 4× (`FAST_FORWARD_SPEED = 4`), so the caller states it and the
+clock does the arithmetic.
+
+Two bugs were caught by the tests while writing it:
+
+* toggling fast-forward re-anchored the clock without banking the interval under the old rate,
+  which silently dropped that time from **both** clocks;
+* `setFastForward` is also an interval boundary, so it has to bank real time and fast time
+  before the rate changes.
+
+`fastForwardAccruesFasterButLeavesRtaAlone` pins it: 10 s normal then 10 s at 3× gives RTA
+0:00:20 and FTA 0:00:40, and `fastForwardTimeIsNotBankedWhileTheAppIsAway` pins that the away
+gap still adds nothing.
