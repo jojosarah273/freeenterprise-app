@@ -73,7 +73,7 @@ actor(#Tellah3)
     right hand #Staff 
     left hand #NoWeapon 
     head #NoWeapon
-    body #LeatherArmor
+    body #Cloth
     arms #NoWeapon    
 // %end%
 }
@@ -142,11 +142,11 @@ actor(#Fusoya)
         #Black
         #Item
     }
-    right hand $46
+    right hand #DarknessSword
     left hand $00
-    head #WizardHat
-    body #Sorcerer
-    arms #DiamondRing
+    head #DarknessHelm
+    body #DarknessArmor
+    arms #NoWeapon
     discard    // normally saves to a slot
     // %end%
 }

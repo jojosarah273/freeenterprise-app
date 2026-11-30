@@ -765,7 +765,7 @@ consts(item) {
     $1D    IceBrand
     $1E    Defense
     $1F    DrainSword
-    $20    Ancient
+    $20    AbyssSword
     $21    Sleep
     $22    MedusaSword
     $23    Spear
@@ -794,7 +794,7 @@ consts(item) {
     $3A    Ogre
     $3B    SilverDagger
     $3C    Dancing
-    $3D    SilverSword
+    $3D    VoidSword
     $3E    Spoon
     $3F    CrystalSword
     $40    Shuriken
@@ -842,11 +842,11 @@ consts(item) {
     $6A    SamuraiShield
     $6B    DragoonShield
     $6C    CrystalShield
-    $6D    IronHelm
+    $6D    AbyssHelm
     $6E    ShadowHelm
     $6F    DarknessHelm
     $70    BlackHelm
-    $71    PaladinHelm
+    $71    VoidHelm
     $72    SilverHelm
     $73    DiamondHelm
     $74    SamuraiHelm
@@ -875,8 +875,8 @@ consts(item) {
     $8B    DragonArmor
     $8C    CrystalArmor
     $8D    Cloth
-    $8E    LeatherArmor
-    $8F    GaeaArmor
+    $8E    VoidArmor
+    $8F    AbyssArmor
     $90    WizardArmor
     $91    BlackRobe
     $92    Sorcerer
@@ -894,7 +894,7 @@ consts(item) {
     $9E    DarknessGauntlet
     $9F    BlackGauntlet
     $A0    PaladinGauntlet
-    $A1    SilverGauntlet
+    $A1    VoidGauntlet
     $A2    DiamondGauntlet
     $A3    Zeus
     $A4    SamuraiGauntlet
@@ -902,7 +902,7 @@ consts(item) {
     $A6    CrystalGauntlet
     $A7    IronRing
     $A8    RubyRing
-    $A9    SilverRing
+    $A9    AbyssGauntlet
     $AA    Strength
     $AB    Rune
     $AC    CrystalRing

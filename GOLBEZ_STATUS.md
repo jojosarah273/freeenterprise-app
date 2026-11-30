@@ -335,3 +335,32 @@ need the disassembly's table format. The bytes themselves are upstream's, verifi
 
 Verified with the engine extracted from the finished APK: generation succeeds, 22/22 regions,
 `0x7B524 = 6FC3`.
+
+## 18. Engine bundle updated to upstream 2f22726 — equipment sets, and a real code sync
+
+Five upstream commits since 4476c93, and unlike the palette rounds these are mostly code:
+
+* `bcfce96` shows 4.6.0-Golbez in the in-game title and ending (`version.py` gains
+  `DISPLAY_VERSION_STR`, with `VERSION_STR` deliberately unchanged so seed/flag mappings stay
+  compatible);
+* `812991d` swaps Golbez's Meteo/Nuke levels and denies the White Robe;
+* `d4a8cd0` curates his weapon and dark-armor access (`custom_weapons.csvdb`, `shops.csvdb`);
+* `6ac6a94` gives him a modest Darkness base kit;
+* `2f22726` adds the Void and Abyss equipment sets with tiered treasure loot
+  (`items.csvdb`, `treasure.csvdb`).
+
+Changed engine files synced: `core_rando.py`, `generator.py`, `golbez_rando.py`,
+`scripts/characters.f4c`, `scripts/default.consts`, `scripts/japanese_drops.f4c`,
+`version.py`, four `.csvdb` tables, `LOCKED_MANIFEST.json` and `charitem_G.bin`.
+
+**The invalid-key fix needed re-applying again.** Upstream's `generator.py` now substitutes the
+default key for an *empty* value (`os.getenv(...) or 'default_...'`), which is half of the fix;
+a value of the wrong length still reaches pyaes and still fails as "Invalid key size". The
+length check was re-applied, and `rescript.py`'s `report_key()` is untouched because upstream
+never adopted it.
+
+Verified: three generations from the bundle — canonical, treasure-randomised and a mixed pool —
+all succeed with no dropped flags and no warnings; the canonical ROM matches **22/22** manifest
+regions, level pointer `6FC3`, Cecil on pc0; `items.csvdb` carries 8 Void/Abyss rows and 6
+Darkness rows. Then the same generation from the **engine extracted out of the APK**: ok,
+22/22 regions.

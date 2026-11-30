@@ -355,6 +355,20 @@ def apply(env):
     if env.options.flags.has('no_cursed_rings'):
         items_dbview.refine(lambda it: it.const != '#item.Cursed')
 
+    # Tier restrictions belong to the chest/MIAB item pool, not to quest
+    # rewards (which have their own curve-based selection).
+    chest_items_dbview = items_dbview.get_refined_view(lambda it: True)
+    maxtier = env.options.flags.get_suffix('Tmaxtier:')
+    if maxtier:
+        maxtier = int(maxtier)
+        chest_items_dbview.refine(lambda it: it.tier <= maxtier)
+    mintier = env.options.flags.get_suffix('Tmintier:')
+    if mintier:
+        mintier = int(mintier)
+        if maxtier and mintier > maxtier:
+            raise ValueError(f"Tmintier:{mintier} is above Tmaxtier:{maxtier}")
+        chest_items_dbview.refine(lambda it: it.tier >= mintier)
+
     unsafe = False
     if env.options.flags.has('key_items_unsafe'):
         unsafe = True
@@ -745,7 +759,7 @@ def apply(env):
                     if tier_counts[tier] <= 0:
                         continue
 
-                    tier_src_pool = items_dbview.find_all(lambda it: it.tier == tier)
+                    tier_src_pool = chest_items_dbview.find_all(lambda it: it.tier == tier)
                     tier_pool = list(tier_src_pool)
                     if len(tier_pool) > tier_counts[tier]:
                         tier_pool = env.rnd.sample(tier_pool, tier_counts[tier])
@@ -764,7 +778,9 @@ def apply(env):
 
         unassigned_chest_slots = [slot for slot in CHEST_ITEM_SLOTS if slot not in rewards_assignment]
         if env.options.flags.has('treasure_standard') or env.options.flags.has('treasure_wild'):
-            src_pool = items_dbview.find_all(lambda it: it.tier >= 5)
+            src_pool = chest_items_dbview.find_all(lambda it: it.tier >= 5)
+            if not src_pool:
+                src_pool = chest_items_dbview.find_all()
             pool = list(src_pool)
             while len(pool) < len(unassigned_chest_slots):
                 pool.append(env.rnd.choice(src_pool))

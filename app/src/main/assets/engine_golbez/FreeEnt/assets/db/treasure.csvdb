@@ -60,7 +60,7 @@ ordr,flag,world,area,map,index,x,y,contents,jcontents,fight,exclude,spoilerarea,
 58,0x3A,Overworld,Sewer,#SewerB3,0,1,12,500 gp,#item.HrGlass1,,,Old Water-way,B3F,west
 59,0x3B,Overworld,Sewer,#SewerB3,1,7,19,#item.Life,#item.SilkWeb,,,Old Water-way,B3F,southwest
 60,0x3C,Overworld,Sewer,#SewerB3,2,20,17,#item.Life,#item.Hermes,,,Old Water-way,B3F,center
-61,0x3D,Overworld,Sewer,#SewerSaveRoom,0,17,5,#item.Ancient,,,,Old Water-way,Save room,hidden chest
+61,0x3D,Overworld,Sewer,#SewerSaveRoom,0,17,5,#item.ShadowSword,,,,Old Water-way,Save room,hidden chest
 62,0x3E,Overworld,Sewer,#SewerB2,0,2,7,#item.Ether1,,,,Old Water-way,B2F,chest
 63,0x3F,Overworld,Damcyan,#Damcyan2F,0,11,4,#item.Tent,,,,Damcyan,2F,chest
 64,0x40,Overworld,Damcyan,#DamcyanTreasuryEntrance,0,1,3,#item.RubyRing,,,,Damcyan,Treasury entrance,west cell

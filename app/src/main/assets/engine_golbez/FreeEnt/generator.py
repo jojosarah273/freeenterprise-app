@@ -417,7 +417,7 @@ class Environment:
 
 #--------------------------------------------------------------------------
 def _generate_title_screen_text(options):
-    lines = [f"{options.get_version_str()}/{options.seed}"]
+    lines = [f"{version.DISPLAY_VERSION_STR}/{options.seed}"]
     
     if options.hide_flags:
         binary_flags = 'FLAGS HIDDEN'
@@ -491,7 +491,7 @@ def _generate_pregame_screen_text(env):
 #--------------------------------------------------------------------------
 def _generate_ending_version_text(options):
     binary_flags = options.flags.to_binary()
-    lines = [options.get_version_str()]
+    lines = [version.DISPLAY_VERSION_STR]
 
     if len(binary_flags) > 22:
         cut_length = len(binary_flags) // 2
@@ -598,7 +598,7 @@ def build(romfile, options, force_recompile=False):
 
     env.add_files(*(F4C_FILES.split()))
 
-    env.add_substitution('version_encoded', ''.join([f'{b:02X}' for b in f4c.encode_text(options.get_version_str())]))
+    env.add_substitution('version_encoded', ''.join([f'{b:02X}' for b in f4c.encode_text(version.DISPLAY_VERSION_STR)]))
     env.add_substitution('title_screen_text', _generate_title_screen_text(options))
     env.add_substitution('ending_version', _generate_ending_version_text(options))
 
@@ -869,8 +869,9 @@ def build(romfile, options, force_recompile=False):
     zip_buffer.seek(0)
     embedded_report = zip_buffer.read()
 
-    # AES only accepts 16, 24 or 32 byte keys; an invalid FE_EMBEDDED_REPORT_KEY in the
-    # environment must not break generation (pyaes says only "Invalid key size").
+    # AES accepts only 16, 24 or 32 byte keys, and pyaes reports anything else as merely
+    # "Invalid key size". Upstream now substitutes a default for an EMPTY value; a value of
+    # the wrong length still breaks generation, so keep the length check too.
     key = (os.getenv('FE_EMBEDDED_REPORT_KEY') or 'default_report_key_12345').encode("utf-8")
     if len(key) not in (16, 24, 32):
         key = b'default_report_key_12345'

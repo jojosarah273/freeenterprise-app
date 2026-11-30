@@ -27,7 +27,7 @@ id,memo,level,weapon,armor,item,manifest,jmanifest
 0x05,Silvera Weapon,free,Y,,,"#item.SilverStaff
 #item.SilverDagger
 #item.SilverHammer
-#item.SilverSword",
+#item.GreatBow",
 0x06,Dwarf Castle Weapon,gated,Y,,,"#item.Dwarf
 #item.GreatBow
 #item.DarknessArrow
@@ -50,27 +50,26 @@ id,memo,level,weapon,armor,item,manifest,jmanifest
 #item.SamuraiArrow",
 0x0A,Kaipo Armor,free,,Y,,"#item.Cap
 #item.Cloth
-#item.LeatherArmor
+#item.LeatherHat
 #item.IronRing",
 0x0B,Mysidia Armor,free,,Y,,"#item.GaeaHat
-#item.GaeaArmor
-#item.SilverRing
+#item.SilverArmor
+#item.RubyRing
 #item.PaladinShield
-#item.PaladinHelm
+#item.SilverHelm
 #item.PaladinArmor
 #item.PaladinGauntlet",
 0x0C,Baron Armor,gated,,Y,,"#item.Headband
 #item.Karate
-#item.SilverRing",
+#item.RubyRing",
 0x0D,Toroia Armor,free,,Y,,"#item.Cap
 #item.LeatherHat
 #item.Cloth
-#item.LeatherArmor
 #item.RubyRing",
 0x0E,Silvera Armor,free,,Y,,"#item.SilverShield
 #item.SilverHelm
 #item.SilverArmor
-#item.SilverGauntlet",
+#item.IronGauntlet",
 0x0F,Dwarf Castle Armor,gated,,Y,,"#item.FireShield
 #item.FireArmor
 #item.WizardHat
@@ -156,7 +155,7 @@ id,memo,level,weapon,armor,item,manifest,jmanifest
 #item.IronArrow
 #item.WhiteArrow",
 0x1B,Agart Armor,free,,Y,,"#item.IronShield
-#item.IronHelm
+#item.LeatherHat
 #item.IronArmor
 #item.IronGauntlet
 #item.IronRing",

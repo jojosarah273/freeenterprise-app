@@ -99,7 +99,7 @@ droptable($12) {
 
 droptable($13) {
     common #Cap
-    uncommon #LeatherArmor
+    uncommon #Cloth
     rare #Cure2
     mythic #AgApple
 }
