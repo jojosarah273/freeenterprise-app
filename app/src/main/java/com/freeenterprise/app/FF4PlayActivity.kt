@@ -89,26 +89,38 @@ class FF4PlayActivity : FF4MenuActivity() {
             val saveText = if (save.exists()) "save ${save.length() / 1024}K" else "no save"
             val played = if (m.lastPlayed > 0) m.lastPlayed else m.created
             val playedText = if (played > 0) fmt.format(Date(played)) else "—"
-            val subtitle = android.text.SpannableStringBuilder()
-            subtitle.append("seed ${m.seed.ifBlank { "?" }}  -  ")
-            if (m.verification.isEmpty()) {
-                subtitle.append("no check")
-            } else {
-                subtitle.append(GameIcons.verification(this, m.verification, FF4Theme.textSmallPx(this)))
-            }
-            // Fixed-width columns on their own line: the game font advances every glyph the
-            // same amount, so padded fields line up across entries however long the engine name
-            // or save size is. A middle dot is avoided - it is not in the font (glyph 0) and
-            // shifts everything after it.
+            // One line, fixed columns: the game font is fixed-advance (every glyph 2,099
+            // units, measured) and each verification icon is two advances wide, so padded
+            // fields line up across entries however long the seed code or engine name is.
+            // "-" is deliberate - a middle dot is not in the font (glyph 0) and shifts
+            // everything after it.
+            val seedCol = m.seed.ifBlank { "?" }.take(SEED_COL).padEnd(SEED_COL)
             val engineCol = Engines.byId(m.engine).display.padEnd(ENGINE_COL)
-            val saveCol = saveText.padEnd(SAVE_COL)
             val igtCol = ("IGT " + (m.igtSeconds?.let {
                 com.freeenterprise.ff4.Ff4RaceClock.format(it)
             } ?: "-")).padEnd(IGT_COL)
-            subtitle.append('\n').append(engineCol).append(saveCol).append(igtCol)
+            // Fixed icon slots: an icon is two advances and the slot separator is one, so four
+            // slots are always twelve advances wide whether the seed has one check or four.
+            val iconField = android.text.SpannableStringBuilder()
+            for (slot in 0 until ICON_SLOTS) {
+                val tile = m.verification.getOrNull(slot)
+                if (tile != null) {
+                    iconField.append(
+                        GameIcons.verification(
+                            this@FF4PlayActivity, listOf(tile), FF4Theme.textSmallPx(this@FF4PlayActivity),
+                        )
+                    )
+                } else {
+                    iconField.append("  ")   // two advances, same as an icon
+                }
+                if (slot < ICON_SLOTS - 1) iconField.append(' ')
+            }
+            val subtitle = android.text.SpannableStringBuilder()
+            subtitle.append(seedCol).append(iconField)
+                .append(engineCol).append(igtCol)
             FF4Menu.Item(
                 label = m.name.ifBlank { rom.nameWithoutExtension },
-                value = "${rom.length() / 1024}K",
+                value = "",
                 subtitle = subtitle,
             )
         }
@@ -338,8 +350,10 @@ class FF4PlayActivity : FF4MenuActivity() {
 
     companion object {
         /** Column widths in characters; the game font is fixed-advance, so this aligns. */
+        private const val SEED_COL = 11
+        private const val ICON_SLOTS = 4     // ring, sword, shield, shirt
+        private const val ICON_CHARS = 3    // two advances for the icon, one for its separator
         private const val ENGINE_COL = 13
-        private const val SAVE_COL = 10
         private const val IGT_COL = 12
 
         private const val MODE_LIST = 0

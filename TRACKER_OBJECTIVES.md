@@ -247,13 +247,22 @@ Yang/". The pattern now accepts escaped characters and unescapes them; `objectiv
 units, measured from `ff4.ttf`), so padded fields align exactly - but the rows were a flowing
 sentence, so a longer engine name pushed everything after it to the right. Worse, the separator
 was `·` (U+00B7), which **is not in the font at all** (glyph 0, a different width), so it shifted
-its own line. Each entry is now two lines: the variable part (seed name, verification icons), then
+its own line.
+
+Each entry is now **one line** of fixed columns - seed code, verification icons, engine, IGT:
 
 ```
-4.6.0-Golbez save 32K  IGT 1:23:45
+GOLB3  [icons]   4.6.0-Golbez IGT 1:23:45
+ROSAY  [icons]   4.7.0.Gale   IGT -
 ```
 
-built from `padEnd` on fixed widths (engine 13, save 10, IGT 12) with `-` separators.
+* seed code padded to 11 advances, truncated if longer;
+* four icon **slots** of three advances each (two for the icon, one separator), with blank slots
+  drawn as spaces - so a seed with one check lines up with one that has four;
+* engine padded to 13, IGT to 12.
+
+The save-state field and the ROM size moved off the row: they were the two fields nobody was
+comparing, and dropping them is what made a single line fit.
 
 **"last played" is gone**, replaced by the seed's best finish time - which is what people actually
 want to see in a library of races.
