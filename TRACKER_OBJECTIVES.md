@@ -179,3 +179,19 @@ Pure `:core` functions, no emulator:
 6. Desktop parity (same `:core` model).
 
 Steps 1–3 are the visible feature; 4–5 close the gaps this research exposed.
+
+## 12. What shipped in `0.1.26-dev.track.1`
+
+* `scripts/make_objective_table.py` generates `app/src/main/assets/objectives.json` from the
+  engine's `objective_data.py` (91 objectives) and has a `--check` mode an invariant runs, so a
+  future engine cannot render a new objective as "Objective 0x6C".
+* `Ff4Objectives` in `:core`: ROM parsing (`$21F0FC`, `$21F0F9`, `$21F800`, `$21F840`,
+  `$21FA00`), live progress from `$7E1520`, reward-slot bits from `$7E1510`, tick counters,
+  the required-count footer, and the templated texts (`Defeat %d %t`, goldhunter's amount from
+  the seed flags). Twelve JVM tests use the measured fixtures: Milon+Zot, boss-collector 5, a
+  goldhunter seed, and the `Onone` seed that has no objectives at all.
+* Tracker pages are now seed-dependent: **Objectives** appears only when the ROM says the seed
+  has any, then **Key items**, then **Checks** only when a spoiler is present.
+* Key items no longer need a spoiler: without one the page lists the engine's 17 items with their
+  obtained state from `$7E1500`. Locations - the only genuinely spoiler-shaped data - are added
+  when a spoiler exists.

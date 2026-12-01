@@ -48,7 +48,10 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
          * $7E1000-$17FF window the tracker reads.
          */
         private const val KEY_ITEM_FOUND_OFFSET = 0x500
-        private const val TRACKER_PAGES = 2
+        /** Tracker pages; which of them exist depends on the seed. */
+        private const val PAGE_OBJECTIVES = 0
+        private const val PAGE_KEY_ITEMS = 1
+        private const val PAGE_CHECKS = 2
     }
 
 
@@ -81,6 +84,64 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     private var pauseIndex = 0
     private var trackerOpen = false
     private var trackerPage = 0
+
+    /** The seed's objective list from its own ROM; null when the seed has none. */
+    private val objectiveSet: com.freeenterprise.ff4.Ff4ObjectiveSet? by lazy {
+        loadObjectiveSet()
+    }
+
+    /** Objective text, from the engine's table (assets/objectives.json). */
+    private val objectiveDefs: Map<Int, com.freeenterprise.ff4.Ff4ObjectiveDef> by lazy {
+        parseObjectiveDefs()
+    }
+
+    /** Pages shown for this seed: objectives first when the seed has any, then key items. */
+    private val trackerPages: List<Int> by lazy {
+        val pages = ArrayList<Int>()
+        if (objectiveSet?.hasObjectives == true) pages.add(PAGE_OBJECTIVES)
+        pages.add(PAGE_KEY_ITEMS)
+        if (spoilerAvailable()) pages.add(PAGE_CHECKS)
+        pages
+    }
+
+    private fun parseObjectiveDefs(): Map<Int, com.freeenterprise.ff4.Ff4ObjectiveDef> {
+        return try {
+            val text = assets.open("objectives.json").bufferedReader().use { it.readText() }
+            val json = org.json.JSONObject(text)
+            buildMap {
+                for (code in json.keys()) {
+                    val o = json.getJSONObject(code)
+                    put(
+                        code.toInt(),
+                        com.freeenterprise.ff4.Ff4ObjectiveDef(
+                            slug = o.optString("slug"),
+                            template = o.optString("text"),
+                        ),
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    /** Objective configuration straight out of the seed ROM - no spoiler needed. */
+    private fun loadObjectiveSet(): com.freeenterprise.ff4.Ff4ObjectiveSet? {
+        val file = rom ?: return null
+        return try {
+            val bytes = file.readBytes()
+            val flags = RomLibrary.readMeta(file)?.flags.orEmpty()
+            com.freeenterprise.ff4.Ff4Objectives.fromRom(bytes, objectiveDefs, flags)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun spoilerAvailable(): Boolean {
+        val file = rom ?: return false
+        return RomLibrary.readMeta(file)?.keyItems?.isNotEmpty() == true ||
+            RomLibrary.spoilerFile(file).exists()
+    }
     private var lastWram: ByteArray? = null
     private var firstFrameSeen = false
     private var fastForward = false
@@ -669,7 +730,8 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     }
 
     private fun turnTrackerPage(delta: Int) {
-        trackerPage = (trackerPage + delta + TRACKER_PAGES) % TRACKER_PAGES
+        val count = trackerPages.ifEmpty { listOf(PAGE_KEY_ITEMS) }.size
+        trackerPage = (trackerPage + delta + count) % count
         val data = lastWram ?: run { readAndShowTracker(); return }
         showTracker(buildTrackerText(data))
     }
@@ -678,7 +740,30 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         if (wram == null || wram.isEmpty()) {
             return "No game state available yet.\nStart or load a game first."
         }
-        return if (trackerPage == 0) keyItemPage(wram) else checksPage(wram)
+        val pages = trackerPages.ifEmpty { listOf(PAGE_KEY_ITEMS) }
+        val pageId = pages[trackerPage.mod(pages.size)]
+        return when (pageId) {
+            PAGE_OBJECTIVES -> objectivesPage(wram, pageIndex = trackerPage.mod(pages.size) + 1, pageCount = pages.size)
+            PAGE_CHECKS -> checksPage(wram)
+            else -> keyItemPage(wram)
+        }
+    }
+
+    /**
+     * Objectives, read from the ROM's own list and the live progress bytes.
+     *
+     * This is the page the seed is actually played against when it has objectives, and it
+     * needs no spoiler: the codes, thresholds and required count are in the ROM and the
+     * progress is at `$7E1520`.
+     */
+    private fun objectivesPage(wram: ByteArray, pageIndex: Int = 1, pageCount: Int = 1): String {
+        val set = objectiveSet ?: return "This seed has no objectives.\n"
+        val live = com.freeenterprise.ff4.Ff4Objectives.withProgress(set, wram)
+        val sb = StringBuilder()
+        sb.append("PAGE $pageIndex / $pageCount   OBJECTIVES\n\n")
+        for (line in com.freeenterprise.ff4.Ff4Objectives.lines(live)) sb.append(line).append('\n')
+        sb.append('\n').append(live.footer()).append('\n')
+        return sb.toString()
     }
 
     /**
@@ -712,11 +797,13 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
             rom?.let { Spoiler.keyItemLocations(RomLibrary.spoilerFile(it)) }.orEmpty()
         }).filterNot { (_, place) -> place.contains("not available", ignoreCase = true) }
 
-        sb.append("PAGE 1 / $TRACKER_PAGES   KEY ITEM CHECKS\n\n")
+        val pageNo = trackerPages.indexOf(PAGE_KEY_ITEMS).let { if (it < 0) 0 else it } + 1
+        val pageTotal = trackerPages.ifEmpty { listOf(PAGE_KEY_ITEMS) }.size
+        sb.append("PAGE $pageNo / $pageTotal   KEY ITEM CHECKS\n\n")
         if (locations.isEmpty()) {
-            sb.append("This seed has no key-item data saved.\n")
-            sb.append("(Seeds generated before 0.1.18 did not record it — regenerate\n")
-            sb.append(" the seed, or drop a .spoiler.txt beside the ROM.)\n\n")
+            // No spoiler: list the engine's key items with what RAM knows (obtained or
+            // not). Locations are the only thing that genuinely needs spoiler data.
+            sb.append(heldOnlyKeyItems(obtained))
         } else {
             var checked = 0
             for ((name, place) in locations) {
@@ -737,10 +824,35 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     }
 
     /** Page 2 — the checks summary. */
+    /**
+     * Key items without a spoiler: name and whether it has been obtained.
+     *
+     * The rows are the engine's own 17-item order (`FE_KEY_ITEM_INDEX`), so the list is the
+     * same one the ROM ticks.
+     */
+    private fun heldOnlyKeyItems(obtained: Set<String>): String {
+        val sb = StringBuilder()
+        var got = 0
+        for ((name, index) in FE_KEY_ITEM_INDEX.entries.sortedBy { it.value }) {
+            val display = FE_KEY_ITEM_DISPLAY[name] ?: name
+            val have = name in obtained
+            if (have) got++
+            sb.append(if (have) "\u2713 " else "\u00b7 ").append(display).append('\n')
+            // `index` documents that this row is bit `index` of $7E1500, which is where
+            // `obtained` came from; kept so the order and the ROM can be checked together.
+            if (index < 0) sb.append("")
+        }
+        sb.append('\n').append("$got of ${FE_KEY_ITEM_INDEX.size} key items\n")
+        sb.append("(locations need this seed's spoiler)\n")
+        return sb.toString()
+    }
+
     private fun checksPage(wram: ByteArray): String {
         val sb = StringBuilder()
         val progress = CheckDb.progress(this, wram, 0x2A0)
-        sb.append("PAGE 2 / $TRACKER_PAGES   CHECKS\n\n")
+        val pageNo = trackerPages.indexOf(PAGE_CHECKS).let { if (it < 0) 0 else it } + 1
+        val pageTotal = trackerPages.ifEmpty { listOf(PAGE_KEY_ITEMS) }.size
+        sb.append("PAGE $pageNo / $pageTotal   CHECKS\n\n")
         sb.append("TOTAL   %d / %d\n".format(progress.opened, progress.total))
         for (world in listOf("Overworld", "Underworld", "Moon")) {
             val (o, t) = progress.byWorld[world] ?: continue
@@ -790,6 +902,16 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         "hook" to 8, "lucakey" to 9, "darkcrystal" to 10, "rattail" to 11,
         "adamant" to 12, "pan" to 13, "spoon" to 14, "pinktail" to 15,
         "crystal" to 16,
+    )
+
+    /** How the engine's key items read on screen, in the game's own wording. */
+    private val FE_KEY_ITEM_DISPLAY = mapOf(
+        "package" to "Package", "sandruby" to "SandRuby", "legendsword" to "Legend Sword",
+        "baronkey" to "Baron Key", "twinharp" to "TwinHarp", "earthcrystal" to "Earth Crystal",
+        "magmakey" to "Magma Key", "towerkey" to "Tower Key", "hook" to "Hook",
+        "lucakey" to "Luca Key", "darkcrystal" to "Darkness Crystal", "rattail" to "Rat Tail",
+        "adamant" to "Adamant", "pan" to "Pan", "spoon" to "Spoon", "pinktail" to "Pink Tail",
+        "crystal" to "Crystal",
     )
 
     private fun feKeyItemIndex(name: String): Int? = FE_KEY_ITEM_INDEX[normalise(name)]

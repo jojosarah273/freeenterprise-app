@@ -303,12 +303,35 @@ create = src[src.index("override fun onCreate"): src.index("override fun onResum
 sys.exit(0 if "applyEngineHandoff()" in create else 1)
 PY
 ok "the handoff is applied in onCreate as well as onResume"
-hasnot "$J/FF4GenerateActivity.kt" 'private var booting' \
-    "no boot gate: nothing waits for the engine before generating"
-hasnot "$J/FF4GenerateActivity.kt" 'showBoot' \
-    "no loading screen that can hang"
-has "$J/FF4GenerateActivity.kt" 'firstCheckDone' \
-    "the loading note is driven by the first answer only"
+has "$J/FF4GenerateActivity.kt" 'private var loading' \
+    "Generate has a loading state (note, no cursor)"
+has "$J/FF4GenerateActivity.kt" 'showLoadingNote' "with a note in place of the menu"
+has "$J/FF4GenerateActivity.kt" 'endLoadingIfReady' \
+    "the note ends when the engine and the first answer are in"
+# Loading waits for the first flag check, so the check MUST be requested regardless of the
+# loading state - gating it behind loading deadlocked a build. Verified by removing it.
+python3 - <<'PY' || bad "the flag check runs regardless of the loading state (no deadlock)"
+import sys
+src = open("app/src/main/java/com/freeenterprise/app/FF4GenerateActivity.kt").read()
+body = src[src.index("private fun refresh() {"):]
+body = body[: body.index("\n    }")]
+sys.exit(0 if "checkFlags()" in body and "if (loading) showLoadingNote() else showMenu()" in body else 1)
+PY
+ok "the flag check runs regardless of the loading state (no deadlock)"
+has "$J/FF4GenerateActivity.kt" 'Engine did not answer' \
+    "a stuck engine times out instead of loading forever"
+# The main menu's root-layer test must tolerate a recreated activity (menuLayer is ""), or the
+# first Back press only redraws the menu - one press wasted.
+has "$J/FF4MainActivity.kt" 'menuLayer.isNotEmpty() && menuLayer != "main"' \
+    "Back from a recreated main menu returns instead of redrawing"
+# Tracker: objectives from the seed's own ROM and RAM; the spoiler is only used where it is
+# genuinely needed (key-item locations, and the checks page).
+has "$J/FF4PlayerActivity.kt" 'Ff4Objectives.fromRom' \
+    "objectives come from the seed's own ROM"
+has "$J/FF4PlayerActivity.kt" 'withProgress' "objective progress comes from WRAM"
+has "$J/FF4PlayerActivity.kt" 'PAGE_OBJECTIVES' "the tracker has an objectives page"
+has app/src/main/assets/objectives.json '"slug"' "the objective name table ships"
+
 # 2. Returning from Generate or Play lands on the seed list, not halfway back down.
 has "$J/FF4Nav.kt" 'object FF4Nav' "screens declare a return anchor"
 has "$J/FF4PlayActivity.kt" 'FF4Nav.returnTo(FF4Nav.ANCHOR_SEED_LIST)' \

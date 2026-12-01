@@ -619,7 +619,9 @@ class FF4MainActivity : FF4MenuActivity() {
      * finished update check - or any other sub-menu - closed the whole app.
      */
     override fun onBackRequested(): Boolean {
-        if (inSettings || menuLayer != "main") {
+        // menuLayer is "" when the activity was recreated, which used to make the first
+        // Back merely redraw the menu - one press wasted before it could return.
+        if (inSettings || (menuLayer.isNotEmpty() && menuLayer != "main")) {
             showMainMenu()
             return true
         }

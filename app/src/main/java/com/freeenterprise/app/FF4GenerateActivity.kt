@@ -3,6 +3,7 @@ package com.freeenterprise.app
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
 import android.widget.EditText
 import com.freeenterprise.ff4.Ff4Action
@@ -24,6 +25,8 @@ class FF4GenerateActivity : FF4MenuActivity() {
     private lateinit var engine: SeedEngine
     private var engineReady = false
     private var firstCheckDone = false
+    /** Engine unpack and the first validation are still in flight: draw a note, not a menu. */
+    private var loading = true
     private var generating = false
     private var syncToken = 0
     private var lastValid: Boolean? = null
@@ -75,8 +78,24 @@ class FF4GenerateActivity : FF4MenuActivity() {
                 // A check that ran before the engine was unpacked returned early, so run it
                 // again now that the flags can actually be read.
                 checkFlags()
+                endLoadingIfReady()
             },
-            onError = { setStatus("Engine unpack failed: $it", FF4Theme.PINK) }
+            onError = {
+                loading = false
+                setStatus("Engine unpack failed: $it", FF4Theme.PINK)
+            }
+        )
+        // A stuck engine must not leave the note up for ever.
+        progressHandler.postDelayed(
+            {
+                if (loading) {
+                    loading = false
+                    firstCheckDone = true
+                    setStatus("Engine did not answer \u2014 go back and reopen.", FF4Theme.PINK)
+                    refresh()
+                }
+            },
+            12_000,
         )
         refresh()
     }
@@ -108,13 +127,38 @@ class FF4GenerateActivity : FF4MenuActivity() {
     }
 
     private fun refresh() {
-        // The engine answers asynchronously, twice (unpack, then validation). Redrawing the
-        // list when that lands is what reset the menu underneath the player, so a late answer
-        // only updates the root layer. menuLayer is "" until the first submitMenu, so the
-        // empty case must draw too - guarding on "main" alone left the screen with no rows.
+        // A late engine answer must never rebuild a menu the player has opened...
         if (menuLayer.isNotEmpty() && menuLayer != "main") return
-        showMenu()
+        // ...but the check itself always runs. That is the rule the earlier deadlock broke:
+        // loading waits for the first answer, so the answer must be requested regardless of
+        // whether we are loading. Only the *rendering* is gated.
+        if (loading) showLoadingNote() else showMenu()
         checkFlags()
+    }
+
+    /**
+     * Nothing to point the cursor at while the engine and the flags are still arriving.
+     * Back still works, so a stuck screen is never a trap.
+     */
+    private fun showLoadingNote() {
+        menu.visibility = View.GONE
+        setStatus("Loading engine and flags\u2026", FF4Theme.GREY)
+        setHint("")
+    }
+
+    /** Loading ends when the engine is ready AND the first validation has answered. */
+    private fun endLoadingIfReady() {
+        if (!loading) return
+        if (!engineReady || !firstCheckDone) return
+        loading = false
+        refresh()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (loading && keyCode != KeyEvent.KEYCODE_BACK && keyCode != KeyEvent.KEYCODE_BUTTON_B) {
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun currentFlags() = FlagSession.flags()
@@ -159,6 +203,7 @@ class FF4GenerateActivity : FF4MenuActivity() {
             lastValid = true
             lastError = null
             firstCheckDone = true
+            endLoadingIfReady()
             setStatus("Flags: none yet — choose a preset or open the flag editor.", FF4Theme.YELLOW)
             return
         }
@@ -209,6 +254,7 @@ class FF4GenerateActivity : FF4MenuActivity() {
         val flags = currentFlags()
         if (flags.isBlank()) {
             firstCheckDone = true
+            endLoadingIfReady()
             return
         }
         val token = ++syncToken
