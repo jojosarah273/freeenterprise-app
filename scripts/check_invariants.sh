@@ -330,6 +330,12 @@ has "$J/FF4PlayerActivity.kt" 'Ff4Objectives.fromRom' \
     "objectives come from the seed's own ROM"
 has "$J/FF4PlayerActivity.kt" 'withProgress' "objective progress comes from WRAM"
 has "$J/FF4PlayerActivity.kt" 'PAGE_OBJECTIVES' "the tracker has an objectives page"
+has "$J/FF4PlayerActivity.kt" 'checkForFinish' "a finished run is detected"
+has "$J/FF4PlayerActivity.kt" 'previous <= igt' \
+    "and only a faster IGT replaces the stored one"
+has "$J/RomLibrary.kt" 'igt_seconds' "the finish time lives in the seed metadata"
+has "$J/FF4PlayActivity.kt" 'ENGINE_COL' "seed rows use fixed columns"
+hasnot "$J/FF4PlayActivity.kt" 'last played ' "and no longer trail a \"last played\" field"
 has "$J/FF4PlayerActivity.kt" 'Ff4ObjectiveLayout.GOLBEZ_46' \
     "the 4.6 layout is used for Golbez seeds (its thresholds are at \$21F820)"
 has core/src/main/kotlin/com/freeenterprise/ff4/Ff4Objectives.kt 'GOLBEZ_46' \
@@ -375,8 +381,8 @@ has core/src/main/kotlin/com/freeenterprise/ff4/Ff4RaceClock.kt 'fun fastElapsed
 has core/src/test/kotlin/com/freeenterprise/ff4/Ff4RaceClockTest.kt 'fastForwardAccruesFasterButLeavesRtaAlone' \
     "and a test pins RTA real / FTA multiplied"
 has "$J/FF4PlayerActivity.kt" 'postDelayed(this, 1_000)' "updated once a second"
-has "$J/FF4PlayerActivity.kt" 'REGION_WRAM, 0x1600, 0x100' \
-    "IGT read from the ROM's own clock bytes"
+has "$J/FF4PlayerActivity.kt" 'REGION_WRAM, 0x1000, 0x900' \
+    "IGT read from the ROM's own clock bytes (window also covers battle id and objectives)"
 has "$J/FF4PlayerActivity.kt" 'igtFromClockBytes' \
     "decoded as the measured 24-bit second counter"
 hasnot "$J/FF4PlayerActivity.kt" 'igtFromWram' \

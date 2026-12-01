@@ -90,14 +90,22 @@ class FF4PlayActivity : FF4MenuActivity() {
             val played = if (m.lastPlayed > 0) m.lastPlayed else m.created
             val playedText = if (played > 0) fmt.format(Date(played)) else "—"
             val subtitle = android.text.SpannableStringBuilder()
-            subtitle.append("seed ${m.seed.ifBlank { "?" }}  ·  ")
+            subtitle.append("seed ${m.seed.ifBlank { "?" }}  -  ")
             if (m.verification.isEmpty()) {
                 subtitle.append("no check")
             } else {
                 subtitle.append(GameIcons.verification(this, m.verification, FF4Theme.textSmallPx(this)))
             }
-            // The engine that built this seed, so a mixed library reads at a glance.
-            subtitle.append("  ·  ${Engines.byId(m.engine).display}  ·  $saveText  ·  last played $playedText")
+            // Fixed-width columns on their own line: the game font advances every glyph the
+            // same amount, so padded fields line up across entries however long the engine name
+            // or save size is. A middle dot is avoided - it is not in the font (glyph 0) and
+            // shifts everything after it.
+            val engineCol = Engines.byId(m.engine).display.padEnd(ENGINE_COL)
+            val saveCol = saveText.padEnd(SAVE_COL)
+            val igtCol = ("IGT " + (m.igtSeconds?.let {
+                com.freeenterprise.ff4.Ff4RaceClock.format(it)
+            } ?: "-")).padEnd(IGT_COL)
+            subtitle.append('\n').append(engineCol).append(saveCol).append(igtCol)
             FF4Menu.Item(
                 label = m.name.ifBlank { rom.nameWithoutExtension },
                 value = "${rom.length() / 1024}K",
@@ -329,6 +337,11 @@ class FF4PlayActivity : FF4MenuActivity() {
     }
 
     companion object {
+        /** Column widths in characters; the game font is fixed-advance, so this aligns. */
+        private const val ENGINE_COL = 13
+        private const val SAVE_COL = 10
+        private const val IGT_COL = 12
+
         private const val MODE_LIST = 0
         private const val MODE_ACTIONS = 1
         private const val MODE_PLAY = 2

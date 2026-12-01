@@ -19,6 +19,11 @@ DEFAULT_ENGINE = os.path.join(ROOT, "app/src/main/assets/python_ext")
 OUT = os.path.join(ROOT, "app/src/main/assets/objectives.json")
 
 
+def _unescape(text):
+    """Undo the Python string escapes the engine applies when it writes the table."""
+    return text.replace("\\'", "'").replace('\\"', '"')
+
+
 def read_objectives(engine):
     path = os.path.join(engine, "FreeEnt/objective_data.py")
     src = open(path, encoding="utf-8").read()
@@ -26,11 +31,13 @@ def read_objectives(engine):
     for m in re.finditer(r"0x([0-9A-Fa-f]{2}):\s*\{([^}]*)\}", src):
         code = int(m.group(1), 16)
         body = m.group(2)
-        slug = re.search(r"'slug'\s*:\s*'([^']*)'", body)
-        desc = re.search(r"'desc'\s*:\s*'([^']*)'", body)
+        # The engine writes apostrophes escaped (Yang\'s), so a naive [^']* match stops at
+        # the backslash and the text is truncated - "Return the Pan to Yang/".
+        slug = re.search(r"'slug'\s*:\s*'((?:[^'\\]|\\.)*)'", body)
+        desc = re.search(r"'desc'\s*:\s*'((?:[^'\\]|\\.)*)'", body)
         if not slug or not desc:
             continue
-        table[code] = {"slug": slug.group(1), "text": desc.group(1)}
+        table[code] = {"slug": _unescape(slug.group(1)), "text": _unescape(desc.group(1))}
     if not table:
         raise SystemExit(f"no objectives parsed from {path}")
     return table

@@ -623,6 +623,51 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         view.visibility = if (clockVisible) View.VISIBLE else View.GONE
     }
 
+    /** Zeromus's battle id: 0x01B7, low byte then high, read by the game at $1800. */
+    private var sawFinalBattle = false
+    private var finishRecorded = false
+
+    /**
+     * A run is finished when the final battle has been won, or when an objective seed's
+     * required objectives are all complete - `Owin:game` and `Owin:crystal` end a run without
+     * Zeromus. The IGT at that moment is stored on the seed, and only a faster time replaces
+     * it, so a second completion cannot make a record worse.
+     */
+    private fun checkForFinish(wram: ByteArray, igt: Long) {
+        if (finishRecorded) return
+        val battle = (wram[0x800].toInt() and 0xFF) or ((wram[0x801].toInt() and 0xFF) shl 8)
+        val finalBattleNow = battle == 0x01B7
+        val objectivesDone = objectiveSet?.let {
+            com.freeenterprise.ff4.Ff4Objectives.withProgress(it, wram).complete
+        } == true
+
+        if (finalBattleNow) sawFinalBattle = true
+        val wonZeromus = sawFinalBattle && battle == 0
+        if (!wonZeromus && !objectivesDone) return
+
+        finishRecorded = true
+        recordFinish(igt)
+    }
+
+    private fun toast(message: String) {
+        runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
+    }
+
+    /** Store the best IGT for this seed, replacing the stored time only if this one is lower. */
+    private fun recordFinish(igt: Long) {
+        val file = rom ?: return
+        val meta = RomLibrary.readMeta(file)
+        val previous = meta.igtSeconds
+        val pretty = com.freeenterprise.ff4.Ff4RaceClock.format(igt)
+        if (previous != null && previous <= igt) {
+            toast("Finished in $pretty - best stays " +
+                com.freeenterprise.ff4.Ff4RaceClock.format(previous))
+            return
+        }
+        RomLibrary.writeMeta(file, meta.copy(igtSeconds = igt))
+        toast("Finished in $pretty - recorded as this seed's best")
+    }
+
     private fun clockText(rtaMs: Long, ftaMs: Long = rtaMs): String {
         // Until the ROM clock moves there is nothing meaningful to show: the bytes hold
         // whatever the boot left behind, so an em dash is honest and a number is not.
@@ -645,18 +690,21 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         val session = session ?: return
         val mono = android.os.SystemClock.elapsedRealtime()
         if (!raceClock.hasStarted) raceClock.begin(mono, 0L)   // first frame of this attempt
-        session.readMemory(REGION_WRAM, 0x1600, 0x100) { data ->
+        // $1000-$18FF: game clock ($16A3), objective progress ($1520), reward-slot bits
+        // ($1510) and the current battle id ($1800). One read a second covers the lot.
+        session.readMemory(REGION_WRAM, 0x1000, 0x900) { data ->
             val wram = data ?: ByteArray(0)
-            if (wram.size > 0xA6) {
+            if (wram.size > 0x8FF) {
                 // $16A3 is a frame counter; $16A4-$16A6 are total seconds. Reading them
                 // as separate second/minute/hour fields is what made this clock wrong.
                 val igt = com.freeenterprise.ff4.Ff4RaceClock.igtFromClockBytes(
-                    frames = wram[0xA3].toInt(),
-                    secondsLow = wram[0xA4].toInt(),
-                    secondsHigh = wram[0xA5].toInt(),
-                    secondsHigh2 = wram[0xA6].toInt(),
+                    frames = wram[0x6A3].toInt(),
+                    secondsLow = wram[0x6A4].toInt(),
+                    secondsHigh = wram[0x6A5].toInt(),
+                    secondsHigh2 = wram[0x6A6].toInt(),
                 )
                 raceClock.observeIgt(igt)
+                checkForFinish(wram, igt)
             }
             runOnUiThread {
                 val now = android.os.SystemClock.elapsedRealtime()

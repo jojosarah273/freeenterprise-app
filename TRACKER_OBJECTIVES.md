@@ -235,3 +235,37 @@ Two related fixes came out of writing the test for it:
   ticked). Locations appear only when a spoiler is present.
 * **Checks page** - present only when a spoiler exists; it lists reward-slot locations with their
   checked state, which is genuinely spoiler data.
+
+## 15. Names, seed rows, and recording a finish
+
+**Apostrophes.** The engine writes them escaped (`'Return the Pan to Yang\'s wife'`), and the
+generator's `[^']*` match stopped at the backslash, so the tracker showed "Return the Pan to
+Yang/". The pattern now accepts escaped characters and unescapes them; `objectives.json` carries
+"Yang's wife" and "Dark Elf's spell" intact, and `--check` keeps it that way.
+
+**Seed list rows are fixed columns now.** The game font is *fixed-advance* (every glyph 2,099
+units, measured from `ff4.ttf`), so padded fields align exactly - but the rows were a flowing
+sentence, so a longer engine name pushed everything after it to the right. Worse, the separator
+was `·` (U+00B7), which **is not in the font at all** (glyph 0, a different width), so it shifted
+its own line. Each entry is now two lines: the variable part (seed name, verification icons), then
+
+```
+4.6.0-Golbez save 32K  IGT 1:23:45
+```
+
+built from `padEnd` on fixed widths (engine 13, save 10, IGT 12) with `-` separators.
+
+**"last played" is gone**, replaced by the seed's best finish time - which is what people actually
+want to see in a library of races.
+
+**Recording the finish.** `SeedMeta` gained `igtSeconds` (`igt_seconds` in the JSON). The player's
+1 Hz read widened to `$7E1000`-`$7E18FF` so one read covers the clock, objective progress, reward
+bits and the current battle id. A run counts as finished when:
+
+* the final battle (`$01B7`) has been seen and the battle id returns to 0 - a Zeromus win; or
+* an objective seed's required objectives are complete (`Owin:game` / `Owin:crystal` end a run
+  without Zeromus).
+
+The IGT at that moment is written to the seed **only if it is lower** than the stored time, so
+finishing again can never worsen a record; a slower finish is reported ("best stays ...") and the
+stored value is left alone.

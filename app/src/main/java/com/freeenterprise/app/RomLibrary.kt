@@ -24,6 +24,11 @@ data class SeedMeta(
     val seconds: Double,
     val created: Long,
     val lastPlayed: Long = 0L,
+    /**
+     * Best in-game finish time for this seed, in game seconds, or null if it has not been
+     * finished. Only a *faster* finish replaces it.
+     */
+    val igtSeconds: Long? = null,
     /** File name of this session's battery save, kept in FF4_FE beside the ROM. */
     val saveName: String? = null,
     /**
@@ -58,6 +63,7 @@ data class SeedMeta(
         put("seconds", seconds)
         put("created", created)
         put("last_played", lastPlayed)
+        igtSeconds?.let { put("igt_seconds", it) }
         put("engine", engine)
         if (saveName != null) put("save_name", saveName)
         if (seenKeyItems.isNotEmpty()) {
@@ -87,6 +93,7 @@ data class SeedMeta(
                 seconds = o.optDouble("seconds", 0.0),
                 created = o.optLong("created"),
                 lastPlayed = o.optLong("last_played"),
+                igtSeconds = if (o.has("igt_seconds")) o.optLong("igt_seconds") else null,
                 // Old metadata has no engine field; those seeds were all Gale.
                 engine = if (o.has("engine")) o.optString("engine") else "gale",
                 saveName = if (o.has("save_name")) o.optString("save_name") else null,
