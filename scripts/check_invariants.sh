@@ -286,8 +286,23 @@ hasnot "$J/ff4ui/FF4Menu.kt" 'row.top - (parent.height - row.height) / 2' \
 # 1. Generate must never let a late engine answer rebuild a menu the player has opened -
 #    that is what reset the list under them - and it must never gate the screen on that
 #    answer, which deadlocked a build and (worse) could hold up generation.
-has "$J/FF4GenerateActivity.kt" 'if (menuLayer != "main") return' \
-    "late flag answers never rebuild a sub-layer"
+has "$J/FF4GenerateActivity.kt" 'if (menuLayer.isNotEmpty() && menuLayer != "main") return' \
+    "late flag answers never rebuild a sub-layer, but the first draw still happens"
+hasnot "$J/FF4GenerateActivity.kt" 'if (menuLayer != "main") return' \
+    "the guard cannot block the initial empty layer again"
+# The engine handoff MUST be applied before the first validation, or a Golbez flag string is
+# read by Gale and reported as "invalid flags: Conly:golbez".
+has "$J/FF4GenerateActivity.kt" 'override fun onResume' \
+    "Generate keeps its onResume"
+has "$J/FF4GenerateActivity.kt" 'private fun applyEngineHandoff' \
+    "the seed's engine handoff lives in one place"
+python3 - <<'PY' || bad "the handoff is applied in onCreate as well as onResume"
+import sys
+src = open("app/src/main/java/com/freeenterprise/app/FF4GenerateActivity.kt").read()
+create = src[src.index("override fun onCreate"): src.index("override fun onResume")]
+sys.exit(0 if "applyEngineHandoff()" in create else 1)
+PY
+ok "the handoff is applied in onCreate as well as onResume"
 hasnot "$J/FF4GenerateActivity.kt" 'private var booting' \
     "no boot gate: nothing waits for the engine before generating"
 hasnot "$J/FF4GenerateActivity.kt" 'showBoot' \

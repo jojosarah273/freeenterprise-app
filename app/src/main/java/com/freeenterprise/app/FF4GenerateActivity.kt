@@ -64,11 +64,16 @@ class FF4GenerateActivity : FF4MenuActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         engine = SeedEngine(this) {}
+        // The engine handoff is applied BEFORE the first validation. The unpack callback can
+        // answer before onResume does, and then a Golbez flag string ("Conly:golbez") would be
+        // read by whichever engine happened to be selected - which is exactly how
+        // "invalid flags: conlygolbez" appeared while the Golbez engine was the right one.
+        applyEngineHandoff()
         engine.ensureExtracted(
             onDone = {
                 engineReady = true
-                // A check that ran before the engine was unpacked returned early, so run
-                // it again now that the flags can actually be read.
+                // A check that ran before the engine was unpacked returned early, so run it
+                // again now that the flags can actually be read.
                 checkFlags()
             },
             onError = { setStatus("Engine unpack failed: $it", FF4Theme.PINK) }
@@ -76,19 +81,42 @@ class FF4GenerateActivity : FF4MenuActivity() {
         refresh()
     }
 
+    override fun onResume() {
+        super.onResume()
+        applyEngineHandoff()
+        refresh()
+    }
+
+    /**
+     * A "New seed with these flags" handoff carries the seed's engine; switch to it before
+     * anything is validated, so the flags meet their own vocabulary. One-shot: the first
+     * caller consumes it, which is why both onCreate and onResume can ask.
+     */
+    private fun applyEngineHandoff() {
+        FlagSession.engineOverride()?.let { id ->
+            if (Engines.byId(id).id != id) {
+                // Not bundled in this build: say so rather than silently using Gale.
+                setStatus("That seed's engine is not bundled in this build.", FF4Theme.PINK)
+            } else if (id != EditorPrefs.engine(this)) {
+                EditorPrefs.setEngine(this, id)
+                setStatus(
+                    "Engine: ${Engines.byId(id).display} (this seed's ruleset)", FF4Theme.YELLOW,
+                )
+            }
+            FlagSession.setEngineOverride(null)
+        }
+    }
 
     private fun refresh() {
         // The engine answers asynchronously, twice (unpack, then validation). Redrawing the
-        // list when that lands is what used to reset the menu underneath the player, so a
-        // delivery only ever updates the root layer: if they have opened something, they
-        // get the fresh rows when they come back to it.
-        if (menuLayer != "main") return
+        // list when that lands is what reset the menu underneath the player, so a late answer
+        // only updates the root layer. menuLayer is "" until the first submitMenu, so the
+        // empty case must draw too - guarding on "main" alone left the screen with no rows.
+        if (menuLayer.isNotEmpty() && menuLayer != "main") return
         showMenu()
         checkFlags()
     }
 
-    /** The first answer, success or failure, is what ends the boot state. */
-    /** Loading note in place of the menu, so navigation cannot happen over stale rows. */
     private fun currentFlags() = FlagSession.flags()
     private fun currentSeed() = FlagSession.seed()
 

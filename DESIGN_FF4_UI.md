@@ -470,3 +470,32 @@ wait for the engine before it could do anything - the first version started the 
 after the gate opened, so each waited for the other and the screen never loaded, and a build went
 out with exactly that. Even fixed, gating on the engine put a dependency in front of generation
 itself. Nothing now stands between opening the screen and generating a seed.
+
+## Two regressions from the boot-gate work, and the rule they broke
+
+**The Generate screen drew no rows.** `menuLayer` is `""` until the first `submitMenu`, but the
+"don't rebuild a sub-layer" guard tested `menuLayer != "main"` and returned on the empty value -
+so the very first draw was skipped. The screen showed only its default status line ("Flags: none
+yet …") with no rows at all, which made the flag editor unreachable. The guard now reads
+
+```kotlin
+if (menuLayer.isNotEmpty() && menuLayer != "main") return
+```
+
+and an invariant forbids going back to the unconditional form.
+
+**A Golbez flagset was validated by Gale.** Removing the gate was done with a pattern-based block
+deletion that also took `onResume` - and with it `FlagSession.engineOverride()`, the handoff that
+switches the selected engine to the seed's own. Without it `Conly:golbez` was read by the Gale
+engine's spec, which has no such flag, and the screen reported "invalid flags: Conly:golbez".
+Measured, on the same string: Golbez's engine canonicalises it to `Crelaxed/only:golbez`, Gale
+rejects it.
+
+The handoff now lives in one `applyEngineHandoff()` called from **both** `onCreate` and
+`onResume`, because the engine-unpack callback can answer before `onResume` runs and then the
+first validation would still use the previous engine. Two invariants guard it: `onResume` must
+exist, and the handoff must be called from `onCreate`.
+
+The lesson repeated from earlier in the project: bulk deletions by pattern silently remove
+neighbouring code. The diff against a known-good build is now part of the check for any file
+touched this way.
