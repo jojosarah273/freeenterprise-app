@@ -1,0 +1,144 @@
+# Where this app fits, and what to build next
+
+Written after reading the FF4FE wiki (Useful Tools, Community Races, Racing Clubs, Forks, Streams,
+Volunteering, Developer Integrations) and comparing it with what the app already does. Every claim
+about the community below is from the wiki; every claim about us is from the code.
+
+## What Free Enterprise and its community are
+
+Free Enterprise is a Final Fantasy IV randomizer with a *weekly league around it*. The wiki is
+the hub: a getting-started path for beginners, a flag glossary, game-mechanics pages, data tables
+(items, equipment, bosses, encounters, treasure curves), a Changelog and an **Alpha Changelog**,
+and a **Forks** page (the Golbez fork is listed there).
+
+The playing side is organised:
+
+- **Community races**: every Friday, 9pm ET, coordinated on Discord, run on **racetime.gg**,
+  restreamed on the official Twitch channel;
+- **Racing clubs**: regular times and flagsets between tournaments, each focused on one style of
+  play;
+- **Tournaments**, including RPGLimitBreak events, with VODs on the official YouTube channel;
+- **Volunteer roles**: restreamers, commentators, and **trackers** — people whose job is to watch
+  racers and record their progress so viewers can follow along.
+
+The tooling side is a whole ecosystem: flag **drafting** (ff4fedraft.com), **mystery seeds** and
+seed-rolling bots on Discord, spreadsheets and calculators (boss scaling, agility, encounter
+manip), and a curated list of **"race-legal" auto-trackers** — Companion, Wrexsoul's, Durendx's,
+Gilmok's, FESight, fftracker. Every one of them requires a **desktop emulator plus a connector**
+(BizHawk, Snes9x-rr, QUsb2Snes/SNI).
+
+## What we already do that nobody else does
+
+| | The ecosystem | This app |
+| --- | --- | --- |
+| Generation | web service or Discord bot | **offline, on the phone** |
+| Playing | your own emulator | **bundled Snes9x core** |
+| Tracking | desktop emulator + SNI/BizHawk | **in-app, same process, no connector** |
+| Timers | stopwatch in FESight, web tracker timers | **IGT from the ROM + FTA + RTA, persisted per seed** |
+| Objectives | supported by the PC trackers | supported, read from the ROM, both engine layouts |
+| Engines | one | **Gale + the Golbez fork, isolated, selectable per seed** |
+| Records | none local | **best IGT per seed, FTA spent, resets** |
+
+That is a genuinely new position: **the first race-legal-shaped tracker on a phone**, with no PC,
+no connector, and no network.
+
+## Ideas, in the order I would do them
+
+### 1. Publish the tracker as race-legal, and prove it
+
+The wiki curates that list, and being on it is how players find a tracker. Our tracker reads only
+what the ROM's own tracker reads (`$7E1500`, `$7E1510`, `$7E1520`) and never looks at a spoiler
+unless the player supplies one. A short **race-legality attestation** in the repo — what is read,
+when, what is shown, what is deliberately *not* done (no spoilers by default, no automation, no
+input) — plus a submission to the wiki/Discord is the single highest-value thing available.
+
+### 2. Race mode, and a result card worth posting
+
+Everything a race needs is already recorded: seed, flags, engine, resets, FTA, best IGT. Add a
+**Race mode** that (a) locks the flags and engine for the seed, (b) disables fast-forward and the
+"reset clock" action, (c) records resets with their IGT/FTA, and (d) emits a **result card** —
+text, and ideally an image in the FF4 window style — with seed, engine, FTA, IGT, resets and a
+hash of the event log. Paste it into racetime.gg or a race channel. Pair it with an
+`racetime.gg` deep link so a seed's flags can be shared as a join-able race seed.
+
+### 3. Live tracker output for the restreamers
+
+The community *employs* people to manually track racers for the stream. The app can do that
+mechanically: a small **local broadcast** (JSON over LAN, or a text file the phone shares) with
+found key items, checks, objectives and the three clocks — exactly what an OBS overlay or a
+restream tracker needs. Off by default, explicit opt-in, no cloud.
+
+### 4. Mystery seeds, offline
+
+The Discord bots roll mystery seeds; nothing does it on a phone. A **Mystery seed** mode would
+generate a seed with its flags hidden behind a sealed card, revealed on first open — plus a
+"generate four, keep one" deal. Same engine, same provenance, no server, and it works on a plane.
+
+### 5. Flag drafting, offline
+
+ff4fedraft.com is a web tool. An offline **card draft** (pick from dealt flag cards, with the
+constraints the engine itself validates) would make the app useful *before* a seed exists, and
+would pair naturally with mystery seeds: draft in a group, generate from the resulting set.
+
+### 6. A third engine: 4.6.3-gale
+
+The wiki's tracker tables list **4.6.3-gale** as a supported version alongside 4.6 and 5.0 — a
+community branch we do not ship. The multi-engine architecture exists precisely for this: an
+engine pack is a directory plus a manifest plus lock verification. Shipping it would make the app
+the *only* place all three community versions are selectable per seed.
+
+### 7. Doors and entrances
+
+The spec for doors/entrances randomization is already bundled and deliberately hidden
+(`DOORS_ENABLED = false`). The ecosystem has dedicated door trackers because doors are hard to
+keep straight; ours could be a tracker *page* with the door you are standing next to. This is the
+largest remaining flag surface we do not expose.
+
+### 8. MSU-1 audio packs
+
+FE supports MSU-1, and Snes9x can play it. An optional, user-supplied MSU-1 directory per seed
+(a setting, not a bundle) would be a big quality-of-life win for streamers, and costs almost
+nothing when unused.
+
+### 9. Spoiler handling worth the name
+
+Right now the spoiler is used for key-item locations and checks. It deserves first-class
+treatment: an in-app **spoiler viewer** with reveal-on-purpose sections, a **stream-safe mode**
+that hides anything spoiler-shaped on screen while broadcasting, and import from the FE site or
+the Discord's log file — plus export, so a season's seeds survive a phone change.
+
+### 10. Onboarding for the wiki's own audience
+
+The wiki has an "Info For Beginners" path. Our first run should mirror it: import your ROM →
+pick a preset (with one-line explanations of what it changes) → generate → play, with a
+**"What do these flags do?"** search over the engine's own descriptions, which we already render.
+A glossary page drawn from the wiki's terms would finish it, offline.
+
+### 11. Small things that punch above their weight
+
+- **Flagset import by paste and by link**: players copy flag strings out of Discord all day.
+- **Seed transfer**: export a generated ROM + metadata as one file, or a QR for the flags alone.
+- **Library stats**: seeds played, hours by engine, best FTA per flagset — local only, no
+  leaderboard, no upload.
+- **Accessibility**: a colour-blind-safe palette for the FF4 blues, larger text, pad remapping,
+  and screen-reader labels on the menus.
+- **Diagnostics bundle**: one tap to export the app version, engine commit, build stamp and last
+  generation's log — for bug reports, with no telemetry.
+
+## What I would deliberately not do
+
+- **No online leaderboards or accounts.** Moderation burden, and it would contradict the
+  offline promise.
+- **No automation of play.** Anything that reads future state or presses buttons for the player is
+  not race-legal, and it would poison the tracker listing.
+- **No ROM, no spoiler sharing by default.** Both are community norms for a reason.
+- **No 5.0 support until there is a source or a licence to build against** — but keep the layout
+  table ready, which `Ff4ObjectiveLayout` already is.
+
+## If I had to pick three
+
+1. **Race-legality attestation + wiki submission** — cheap, and it is how the community finds us.
+2. **Race mode and the result card** — turns the clocks we already have into something players
+   can post and compare.
+3. **Live tracker broadcast** — the single feature the community already pays attention to
+   manually, and nobody offers from a phone.

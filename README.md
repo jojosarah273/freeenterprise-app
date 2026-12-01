@@ -35,6 +35,7 @@ telemetry of any kind.
 - [`RACE_CLOCK_THEORY.md`](RACE_CLOCK_THEORY.md) — the three clocks (IGT, FTA, RTA) and what each one means
 - [`ENGINE_FAIL_STATES.md`](ENGINE_FAIL_STATES.md) — what can go wrong at generation time, and how the app says so
 - [`GOLBEZ_STATUS.md`](GOLBEZ_STATUS.md) — the Golbez engine: every measured claim, and the audit trail
+- [`COMMUNITY_IDEAS.md`](COMMUNITY_IDEAS.md) — where the app fits in the FF4FE community, and what to build next
 - [`RELEASING.md`](RELEASING.md) — how a release is cut
 <!-- END GENERATED -->
 
