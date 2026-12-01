@@ -80,12 +80,22 @@ ff4fedraft.com is a web tool. An offline **card draft** (pick from dealt flag ca
 constraints the engine itself validates) would make the app useful *before* a seed exists, and
 would pair naturally with mystery seeds: draft in a group, generate from the resulting set.
 
-### 6. A third engine: 4.6.3-gale
+### 6. A third engine — but for reproduction, not features
 
-The wiki's tracker tables list **4.6.3-gale** as a supported version alongside 4.6 and 5.0 — a
-community branch we do not ship. The multi-engine architecture exists precisely for this: an
-engine pack is a directory plus a manifest plus lock verification. Shipping it would make the app
-the *only* place all three community versions are selectable per seed.
+I had this wrong in the first draft and checked it: **4.6.3-gale is not a separate feature set.**
+It is an earlier release of Galeswift's fork, the community-recommended one that absorbed most
+community flags. Their live site currently reports `4.7.0.Gale`, which is exactly what we bundle,
+and the wiki page listing "4.6.3" is simply stale (it also says the fork is "currently 4.6.4").
+One lineage, later version: 4.7.0 has everything 4.6.3 had and more — our spec carries 1,697 flag
+controls against the 4.6.0 Golbez fork's 1,093.
+
+So there is no *feature* reason to ship 4.6.3-gale. The real reason is **reproduction**: a seed or
+spoiler rolled on 4.6.3-gale will not necessarily regenerate identically on 4.7.0, because the
+fork changed defaults between releases (its own flag documentation records behaviour changing
+"prior to v4.6.3.Gale" and "before v4.6.4.Gale"). For a racing community that keeps old seeds and
+tournament logs, an engine *version* picker — one pack per version, each with provenance and lock
+verification — is a genuinely useful archival feature. It is also cheap for us: an engine is a
+directory, a manifest and a lock check.
 
 ### 7. Doors and entrances
 
