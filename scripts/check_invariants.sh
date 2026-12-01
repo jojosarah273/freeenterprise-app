@@ -282,6 +282,23 @@ has "$J/ff4ui/FF4Menu.kt" 'if (row.height <= 0 || scroll.height <= 0) return' \
     "and never scrolls against an unmeasured row"
 hasnot "$J/ff4ui/FF4Menu.kt" 'row.top - (parent.height - row.height) / 2' \
     "the stale pre-layout scroll target is gone"
+# Two UI structure rules the user asked for, both easy to regress:
+#  - the Generate screen must not offer a menu while the engine/flags are still loading,
+#  - returning from Generate or Play lands on the seed list, not halfway back down.
+has "$J/FF4GenerateActivity.kt" 'private var booting' \
+    "Generate has an explicit boot state"
+has "$J/FF4GenerateActivity.kt" 'menu.visibility = View.GONE' \
+    "no cursor while the engine and flags load"
+has "$J/FF4GenerateActivity.kt" 'Loading engine and flags' \
+    "a loading note explains the wait"
+has "$J/FF4GenerateActivity.kt" 'maybeFinishBoot' \
+    "boot ends when the engine and the first validation have both answered"
+has "$J/FF4Nav.kt" 'object FF4Nav' "screens declare a return anchor"
+has "$J/FF4PlayActivity.kt" 'FF4Nav.returnTo(FF4Nav.ANCHOR_SEED_LIST)' \
+    "Generate and Play anchor to the seed list"
+has "$J/FF4PlayActivity.kt" 'FF4Nav.consume()' \
+    "and returning consumes it to show the list"
+
 # The race clock: IGT from the ROM, RTA from monotonic time, and pausing must not buy
 # free time. The overlay needs its own layer so clearing the pause/tracker overlay cannot
 # remove it, and it must be small FF4 text in the top-left corner.

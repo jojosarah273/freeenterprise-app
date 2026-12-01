@@ -417,3 +417,43 @@ so that asset must stay bundled regardless.
 
 Not to be confused with `Ekeep:doors` ("Preserve TrapDoor fights"), which is an
 ordinary encounter option and is **kept**.
+
+## Navigation: anchors, not a history stack
+
+The menus used to behave like a stack: every screen pushed onto the previous one, and Back
+popped one. That made a normal journey tedious to undo:
+
+```
+main -> seeds -> seed actions -> generate -> play        (Back x4 to get out)
+```
+
+Screens now declare the **anchor** they belong to, and returning collapses the chain to it:
+
+```
+main
+├── Play Free Enterprise  ->  seed list
+│                              └── seed actions  (Back -> seed list)
+│                                    ├── Manage Save      (Back -> seed actions)
+│                                    ├── Generate        (Back -> seed list)
+│                                    └── Play            (exit -> seed list)
+└── Generate Seed          ->  generate screen (Back -> main)
+```
+
+`FF4Nav.returnTo(anchor)` is set by the screen that goes deeper and consumed by the screen that
+resumes, so Generate and Play always put the player back on the seed list rather than on the
+action menu they were launched from. It is one value, not a stack: anything else would be the
+same history problem reshaped.
+
+Within a screen, the layers that genuinely nest (seed actions, Manage Save, flag editor
+categories and sections) still pop one at a time - that hierarchy is real.
+
+## Generate waits before it offers anything
+
+The Generate screen answers asynchronously twice: the engine has to be unpacked, and the flags
+have to be validated. It used to draw its menu immediately, so the player could open the engine
+picker or a preset while both were in flight, and then the whole list was rebuilt underneath
+them when the answers arrived.
+
+It now opens in a **boot state**: the menu is hidden so there is no cursor, the status line
+reads "Loading engine and flags…", and keys other than Back are ignored. Boot ends when the
+engine is ready *and* the first validation has answered - then the rows appear already true.

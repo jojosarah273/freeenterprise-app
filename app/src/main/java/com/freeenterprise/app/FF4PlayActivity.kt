@@ -44,6 +44,14 @@ class FF4PlayActivity : FF4MenuActivity() {
 
     override fun onResume() {
         super.onResume()
+        // A screen above us may have said where to land: Generate and Play both anchor to
+        // the seed list, so returning from either collapses the chain instead of
+        // retracing the menus that led there.
+        val anchor = FF4Nav.consume()
+        if (anchor == FF4Nav.ANCHOR_SEED_LIST) {
+            showList()
+            return
+        }
         if (mode == MODE_LIST) showList()
     }
 
@@ -153,10 +161,14 @@ class FF4PlayActivity : FF4MenuActivity() {
                 FF4Menu.Item("Back"),
             )) { i ->
             when (i) {
-                0 -> startActivity(
-                    Intent(this, FF4PlayerActivity::class.java)
-                        .putExtra("rom", rom.absolutePath)
-                )
+                0 -> {
+                    // Same rule for gameplay: leaving it returns to the seed list.
+                    FF4Nav.returnTo(FF4Nav.ANCHOR_SEED_LIST)
+                    startActivity(
+                        Intent(this, FF4PlayerActivity::class.java)
+                            .putExtra("rom", rom.absolutePath)
+                    )
+                }
                 1 -> showActions()
             }
         }
@@ -245,6 +257,9 @@ class FF4PlayActivity : FF4MenuActivity() {
         // Regenerate on the engine that built this seed; its flags are that
         // engine's vocabulary.
         FlagSession.setEngineOverride(m.engine)
+        // Generate sits below the seed list, not on top of this menu: closing it should
+        // land on the list rather than back here, so the chain cannot grow.
+        FF4Nav.returnTo(FF4Nav.ANCHOR_SEED_LIST)
         startActivity(Intent(this, FF4GenerateActivity::class.java))
     }
 

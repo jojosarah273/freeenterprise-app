@@ -3,6 +3,8 @@ package com.freeenterprise.app
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.View
 import android.widget.EditText
 import com.freeenterprise.ff4.Ff4Action
 import com.freeenterprise.ff4.Ff4Rows
@@ -22,6 +24,9 @@ class FF4GenerateActivity : FF4MenuActivity() {
 
     private lateinit var engine: SeedEngine
     private var engineReady = false
+    /** Engine unpack plus the first validation are still in flight. */
+    private var booting = false
+    private var firstCheckDone = false
     private var generating = false
     private var syncToken = 0
     private var lastValid: Boolean? = null
@@ -62,11 +67,25 @@ class FF4GenerateActivity : FF4MenuActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         engine = SeedEngine(this) {}
+        // Booting covers the engine unpack AND the first flag validation, because both
+        // answer asynchronously. The screen previously drew a menu immediately, let the
+        // player wander into it, and then rebuilt everything underneath them when the
+        // answers arrived - so choosing a preset or opening the engine picker just made
+        // the list jump. Nothing is offered until there is something true to offer.
+        booting = true
         engine.ensureExtracted(
-            onDone = { engineReady = true; refresh() },
-            onError = { setStatus("Engine unpack failed: $it", FF4Theme.PINK) }
+            onDone = { engineReady = true; maybeFinishBoot() },
+            onError = { booting = false; setStatus("Engine unpack failed: $it", FF4Theme.PINK) }
         )
         refresh()
+    }
+
+    /** Boot ends when the engine is unpacked and the first validation has answered. */
+    private fun maybeFinishBoot() {
+        if (engineReady && firstCheckDone) {
+            booting = false
+            refresh()
+        }
     }
 
     override fun onResume() {
@@ -89,14 +108,42 @@ class FF4GenerateActivity : FF4MenuActivity() {
     }
 
     private fun refresh() {
+        if (booting) {
+            showBoot()
+            return
+        }
         showMenu()
         checkFlags()
+    }
+
+    /** The first answer, success or failure, is what ends the boot state. */
+    private fun noteFirstCheck() {
+        if (!firstCheckDone) {
+            firstCheckDone = true
+            maybeFinishBoot()
+        }
+    }
+
+    /** Loading note in place of the menu, so navigation cannot happen over stale rows. */
+    private fun showBoot() {
+        menu.visibility = View.GONE          // no cursor: nothing to point at yet
+        setStatus("Loading engine and flags\u2026", FF4Theme.GREY)
+        setHint("")
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        // B (and the system Back) still leaves; everything else waits for the load.
+        if (booting && keyCode != KeyEvent.KEYCODE_BACK && keyCode != KeyEvent.KEYCODE_BUTTON_B) {
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun currentFlags() = FlagSession.flags()
     private fun currentSeed() = FlagSession.seed()
 
     private fun showMenu() {
+        menu.visibility = View.VISIBLE
         val flags = currentFlags()
         val seed = currentSeed()
         val preset = FlagSession.presetName()
@@ -133,12 +180,17 @@ class FF4GenerateActivity : FF4MenuActivity() {
         if (raw.isBlank()) {
             lastValid = true
             lastError = null
+            firstCheckDone = true
+            maybeFinishBoot()
             setStatus("Flags: none yet — choose a preset or open the flag editor.", FF4Theme.YELLOW)
             return
         }
         if (!engineReady) {
             setStatus("Flags: $raw\n(engine starting…)", FF4Theme.WHITE)
             return
+        }
+        if (!firstCheckDone) {
+            setStatus("Loading flags\u2026", FF4Theme.GREY)
         }
         val token = ++syncToken
 
@@ -204,9 +256,11 @@ class FF4GenerateActivity : FF4MenuActivity() {
                     } else {
                         setStatus("Flags: $canonical$note\n✗ $firstMsg", FF4Theme.PINK)
                     }
+                    noteFirstCheck()
                     showMenu()
                 } catch (e: Exception) {
                     setStatus("Flag check failed: ${e.message}", FF4Theme.PINK)
+                    noteFirstCheck()
                 }
             }
         }
