@@ -85,22 +85,23 @@ class FF4PlayActivity : FF4MenuActivity() {
         val fmt = SimpleDateFormat("MMM d", Locale.getDefault())
         val items = entries.map { rom ->
             val m = RomLibrary.readMeta(rom)
-            val save = RomLibrary.srmFile(rom)
-            val saveText = if (save.exists()) "save ${save.length() / 1024}K" else "no save"
-            val played = if (m.lastPlayed > 0) m.lastPlayed else m.created
-            val playedText = if (played > 0) fmt.format(Date(played)) else "—"
             // One line, fixed columns: the game font is fixed-advance (every glyph 2,099
             // units, measured) and each verification icon is two advances wide, so padded
             // fields line up across entries however long the seed code or engine name is.
             // "-" is deliberate - a middle dot is not in the font (glyph 0) and shifts
             // everything after it.
+            // One line that uses the whole row: the name keeps the row label style (larger,
+            // white) and the metadata follows in smaller grey, so the value column is not left
+            // empty. The game font is fixed-advance (every glyph 2,099 units, measured), so the
+            // padded fields line up between entries; a middle dot is avoided because it is not in
+            // the font at all (glyph 0) and would shift everything after it.
             val seedCol = m.seed.ifBlank { "?" }.take(SEED_COL).padEnd(SEED_COL)
             val engineCol = Engines.byId(m.engine).display.padEnd(ENGINE_COL)
             val igtCol = ("IGT " + (m.igtSeconds?.let {
                 com.freeenterprise.ff4.Ff4RaceClock.format(it)
             } ?: "-")).padEnd(IGT_COL)
-            // Fixed icon slots: an icon is two advances and the slot separator is one, so four
-            // slots are always twelve advances wide whether the seed has one check or four.
+            // Fixed icon slots: an icon is two advances and its separator one, so four slots are
+            // the same width whether the seed has one check or four.
             val iconField = android.text.SpannableStringBuilder()
             for (slot in 0 until ICON_SLOTS) {
                 val tile = m.verification.getOrNull(slot)
@@ -111,18 +112,25 @@ class FF4PlayActivity : FF4MenuActivity() {
                         )
                     )
                 } else {
-                    iconField.append("  ")   // two advances, same as an icon
+                    iconField.append("  ")
                 }
                 if (slot < ICON_SLOTS - 1) iconField.append(' ')
             }
-            val subtitle = android.text.SpannableStringBuilder()
-            subtitle.append(seedCol).append(iconField)
+            val label = android.text.SpannableStringBuilder()
+            label.append(m.name.ifBlank { rom.nameWithoutExtension })
+            label.append(" - ")
+            val metaStart = label.length
+            label.append(seedCol).append(iconField).append(" ")
                 .append(engineCol).append(igtCol)
-            FF4Menu.Item(
-                label = m.name.ifBlank { rom.nameWithoutExtension },
-                value = "",
-                subtitle = subtitle,
+            label.setSpan(
+                android.text.style.RelativeSizeSpan(META_SCALE), metaStart, label.length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
             )
+            label.setSpan(
+                android.text.style.ForegroundColorSpan(FF4Theme.GREY), metaStart, label.length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+            FF4Menu.Item(label = label, value = null, subtitle = null)
         }
         submitMenu("list", items) { i ->
             selected = entries.getOrNull(i)
@@ -350,6 +358,8 @@ class FF4PlayActivity : FF4MenuActivity() {
 
     companion object {
         /** Column widths in characters; the game font is fixed-advance, so this aligns. */
+        /** Metadata is drawn at this fraction of the row label size. */
+        private const val META_SCALE = 0.75f
         private const val SEED_COL = 11
         private const val ICON_SLOTS = 4     // ring, sword, shield, shirt
         private const val ICON_CHARS = 3    // two advances for the icon, one for its separator
