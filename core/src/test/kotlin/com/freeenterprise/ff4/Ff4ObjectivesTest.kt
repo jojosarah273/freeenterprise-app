@@ -27,16 +27,17 @@ class Ff4ObjectivesTest {
         ids: List<Int>,
         thresholds: List<Int> = ids.map { 1 },
         hard: Int = 0,
+        layout: Ff4ObjectiveLayout = Ff4ObjectiveLayout.GALE,
     ): ByteArray {
         val rom = ByteArray(0x200000)
         rom[Ff4Objectives.romOffset(Ff4Objectives.BUS_COUNT)] = count.toByte()
         rom[Ff4Objectives.romOffset(Ff4Objectives.BUS_REQUIRED)] = required.toByte()
-        rom[Ff4Objectives.romOffset(Ff4Objectives.BUS_HARD_REQUIRED)] = hard.toByte()
+        layout.hardRequired?.let { rom[Ff4Objectives.romOffset(it)] = hard.toByte() }
         ids.forEachIndexed { i, code ->
             rom[Ff4Objectives.romOffset(Ff4Objectives.BUS_IDS) + i] = code.toByte()
         }
         thresholds.forEachIndexed { i, t ->
-            rom[Ff4Objectives.romOffset(Ff4Objectives.BUS_THRESHOLDS) + i] = t.toByte()
+            rom[Ff4Objectives.romOffset(layout.thresholds) + i] = t.toByte()
         }
         return rom
     }
@@ -92,6 +93,40 @@ class Ff4ObjectivesTest {
         val five = Ff4Objectives.withProgress(set, wram(mapOf(0 to 5)))
         assertTrue(five.objectives.single().done)
         assertTrue(five.complete)
+    }
+
+    @Test
+    fun theGolbezLayoutIsReadFromItsOwnThresholdBlock() {
+        // 4.6 puts thresholds at $21F820, where 4.7 keeps hard-required ids. Reading Gale's
+        // address on a 4.6 seed is what made objectives list but never tick.
+        val golbez = Ff4Objectives.fromRom(
+            rom(1, 1, listOf(0x6B), listOf(5), layout = Ff4ObjectiveLayout.GOLBEZ_46),
+            labels, "", Ff4ObjectiveLayout.GOLBEZ_46,
+        )!!
+        assertEquals(5, golbez.objectives.single().threshold)
+        val done = Ff4Objectives.withProgress(golbez, wram(mapOf(0 to 5)))
+        assertTrue("with the right layout the objective ticks", done.objectives.single().done)
+
+        // ...and the same ROM read with Gale's layout must not silently tick.
+        val wrong = Ff4Objectives.fromRom(
+            rom(1, 1, listOf(0x6B), listOf(5), layout = Ff4ObjectiveLayout.GOLBEZ_46),
+            labels, "", Ff4ObjectiveLayout.GALE,
+        )!!
+        assertFalse(Ff4Objectives.withProgress(wrong, wram(mapOf(0 to 5))).objectives.single().done)
+    }
+
+    @Test
+    fun goldGoalComesFromTheRomAndFallsBackToFlags() {
+        val r = rom(1, 1, listOf(0x6C), listOf(1))
+        // 24-bit little-endian at $21FA06, measured as 0x03D090 for 250,000.
+        val at = Ff4Objectives.romOffset(0x21FA06L)
+        r[at] = 0x90.toByte(); r[at + 1] = 0xD0.toByte(); r[at + 2] = 0x03.toByte()
+        val fromRom = Ff4Objectives.fromRom(r, labels, "")!!
+        assertEquals("Bring 250,000 GP to Tory in Agart", fromRom.objectives.single().text)
+        val fromFlags = Ff4Objectives.fromRom(
+            rom(1, 1, listOf(0x6C), listOf(1)), labels, "Omode:goldhunter250"
+        )!!
+        assertEquals("Bring 250,000 GP to Tory in Agart", fromFlags.objectives.single().text)
     }
 
     @Test

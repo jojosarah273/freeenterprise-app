@@ -130,8 +130,17 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         val file = rom ?: return null
         return try {
             val bytes = file.readBytes()
-            val flags = RomLibrary.readMeta(file)?.flags.orEmpty()
-            com.freeenterprise.ff4.Ff4Objectives.fromRom(bytes, objectiveDefs, flags)
+            val meta = RomLibrary.readMeta(file)
+            val flags = meta?.flags.orEmpty()
+            // The two engines keep these tables in different places: 4.6-Golbez puts the
+            // thresholds at $21F820 where 4.7-Gale keeps hard-required ids. Reading Gale's
+            // layout on a Golbez seed lists the objectives and never ticks them.
+            val layout = if (Engines.byId(meta?.engine.orEmpty()).id == Engines.golbez.id) {
+                com.freeenterprise.ff4.Ff4ObjectiveLayout.GOLBEZ_46
+            } else {
+                com.freeenterprise.ff4.Ff4ObjectiveLayout.GALE
+            }
+            com.freeenterprise.ff4.Ff4Objectives.fromRom(bytes, objectiveDefs, flags, layout)
         } catch (e: Exception) {
             null
         }

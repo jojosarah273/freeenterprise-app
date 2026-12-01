@@ -61,6 +61,40 @@ data class Ff4ObjectiveSet(
     }
 }
 
+/**
+ * Where a given engine puts the objective tables.
+ *
+ * They are **not** the same. Gale (4.7) has thresholds at `$21F840`, hard-required ids at
+ * `$21F820`, gating at `$21FA0B` and a 24-bit gold-hunt goal at `$21FA06`. The Golbez fork
+ * (4.6) has thresholds at `$21F820`, a boss-slot map where Gale keeps hard-required ids, and
+ * no gating or gold hunt at all.
+ *
+ * Reading Gale's table on a 4.6 seed reads the boss-slot map as thresholds - every objective
+ * then compares progress against nonsense and never ticks, which is exactly the bug reported
+ * after the first tracker build.
+ */
+data class Ff4ObjectiveLayout(
+    val thresholds: Long,
+    val hardRequired: Long? = null,
+    val gatedId: Long? = null,
+    val gatedRequired: Long? = null,
+    val goldGoal: Long? = null,
+) {
+    companion object {
+        /** 4.7.0.Gale and anything that keeps its layout. */
+        val GALE = Ff4ObjectiveLayout(
+            thresholds = 0x21F840,
+            hardRequired = 0x21FA00,
+            gatedId = 0x21FA0B,
+            gatedRequired = 0x21FA0C,
+            goldGoal = 0x21FA06,
+        )
+
+        /** 4.6.0-Golbez, whose tables sit two blocks earlier. */
+        val GOLBEZ_46 = Ff4ObjectiveLayout(thresholds = 0x21F820)
+    }
+}
+
 object Ff4Objectives {
 
     const val MAX_SLOTS = 32L
@@ -93,26 +127,30 @@ object Ff4Objectives {
         rom: ByteArray,
         defs: Map<Int, Ff4ObjectiveDef> = emptyMap(),
         flags: String = "",
+        layout: Ff4ObjectiveLayout = Ff4ObjectiveLayout.GALE,
     ): Ff4ObjectiveSet? {
         if (rom.size < 0x110000) return null
         val count = rom[romOffset(BUS_COUNT)].toInt() and 0xFF
         if (count == 0) return null
         val slots = count.coerceAtMost(MAX_SLOTS.toInt())
         val required = rom[romOffset(BUS_REQUIRED)].toInt() and 0xFF
-        val hard = rom[romOffset(BUS_HARD_REQUIRED)].toInt() and 0xFF
+        val hard = layout.hardRequired?.let { rom[romOffset(it)].toInt() and 0xFF } ?: 0
         val idsAt = romOffset(BUS_IDS)
-        val thrAt = romOffset(BUS_THRESHOLDS)
+        val thrAt = romOffset(layout.thresholds)
 
         val list = ArrayList<Ff4Objective>(slots)
         for (slot in 0 until slots) {
             val code = rom[idsAt + slot].toInt() and 0xFF
             if (code == 0) continue
-            val threshold = (rom[thrAt + slot].toInt() and 0xFF).coerceAtLeast(1)
+            // No coercion: a zero threshold means "no data here" (a wrong layout, or a
+            // slot the engine never filled). Treating it as 1 would report every such
+            // objective as already complete, which is the opposite failure and worse.
+            val threshold = rom[thrAt + slot].toInt() and 0xFF
             list.add(
                 Ff4Objective(
                     slot = slot,
                     code = code,
-                    text = textFor(code, threshold, defs, flags),
+                    text = textFor(code, threshold, defs, flags, rom, layout),
                     threshold = threshold,
                     progress = 0,
                     external = code == 0x05 && threshold == 0,
@@ -135,6 +173,8 @@ object Ff4Objectives {
         threshold: Int,
         defs: Map<Int, Ff4ObjectiveDef>,
         flags: String,
+        rom: ByteArray? = null,
+        layout: Ff4ObjectiveLayout = Ff4ObjectiveLayout.GALE,
     ): String {
         val def = defs[code] ?: return "Objective 0x%02X".format(code)
         var text = def.template
@@ -148,9 +188,20 @@ object Ff4Objectives {
                 text = text.replace("%t", if (threshold > 1) "items" else "item")
             }
             "internal_goldhunter" -> {
-                val thousands = Regex("Omode:goldhunter(\\d+)")
-                    .find(flags)?.groupValues?.get(1)?.toIntOrNull()
-                val amount = thousands?.times(1000) ?: threshold
+                // The ROM carries the goal as a 24-bit little-endian value (measured:
+                // 0x03D090 = 250,000 for Omode:goldhunter250); the flags are a fallback
+                // for engines that have no gold-hunt field.
+                val fromRom = layout.goldGoal?.let { bus ->
+                    val at = romOffset(bus)
+                    if (rom != null && at + 3 <= rom.size) {
+                        (rom[at].toInt() and 0xFF) or
+                            ((rom[at + 1].toInt() and 0xFF) shl 8) or
+                            ((rom[at + 2].toInt() and 0xFF) shl 16)
+                    } else null
+                }
+                val fromFlags = Regex("Omode:goldhunter(\\d+)")
+                    .find(flags)?.groupValues?.get(1)?.toIntOrNull()?.times(1000)
+                val amount = fromRom?.takeIf { it > 0 } ?: fromFlags ?: threshold
                 text = text.replace("%d", "%,d".format(amount))
             }
             "internal_dkmatter" -> {

@@ -195,3 +195,43 @@ Steps 1–3 are the visible feature; 4–5 close the gaps this research exposed.
 * Key items no longer need a spoiler: without one the page lists the engine's 17 items with their
   obtained state from `$7E1500`. Locations - the only genuinely spoiler-shaped data - are added
   when a spoiler exists.
+
+## 13. The bug the first tracker build shipped: the two engines disagree
+
+Reported as "objectives listed but completing one did not register". They listed because the
+codes at `$21F800` are the same in both engines; they never ticked because **the thresholds are
+not**:
+
+| | Gale 4.7 | Golbez 4.6 |
+| --- | --- | --- |
+| `$21F800` | objective codes | objective codes |
+| `$21F820` | hard-required ids | **thresholds** |
+| `$21F840` | **thresholds** | boss-slot map |
+| `$21F860` | boss-slot map | — |
+| `$21FA00` | hard-required count | — |
+| `$21FA06` | 24-bit gold-hunt goal | — |
+| `$21FA0B`/`0C` | gated id / required | — |
+
+Reading Gale's table on a 4.6 seed compares progress against the boss-slot map, so nothing ever
+matches. `Ff4ObjectiveLayout` now holds both layouts and the tracker picks one from the engine
+that built the seed (`SeedMeta.engine`).
+
+Two related fixes came out of writing the test for it:
+
+* a **zero threshold now means "no data"** rather than being coerced to 1. Coercing made a wrong
+  layout report every objective as already complete - the opposite failure, and worse, because it
+  would look like a win;
+* the **gold-hunt goal is read from the ROM** (`$21FA06`, 24-bit little-endian: measured
+  `D0 90 03` = 250,000 for `Omode:goldhunter250`) with the flags as a fallback, instead of only
+  parsing `Omode:goldhunter*`.
+
+## 14. What the numbers on the tracker pages mean
+
+* **Objectives page** - one line per objective: `✓` done, `·` not done, `○` gated/locked. A
+  counter objective shows `progress/threshold` (`2/5` for "Defeat 5 bosses"). The footer reads
+  `N of M complete · K more required`, with `· H hard` when the seed has hard-required objectives.
+* **Key items page** - the engine's 17 key items with `✓`/`·`; the footer `N of 17 key items` is
+  how many are in hand or were obtained earlier (items that leave the bag, like the Rat Tail, stay
+  ticked). Locations appear only when a spoiler is present.
+* **Checks page** - present only when a spoiler exists; it lists reward-slot locations with their
+  checked state, which is genuinely spoiler data.

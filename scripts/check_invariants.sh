@@ -330,6 +330,10 @@ has "$J/FF4PlayerActivity.kt" 'Ff4Objectives.fromRom' \
     "objectives come from the seed's own ROM"
 has "$J/FF4PlayerActivity.kt" 'withProgress' "objective progress comes from WRAM"
 has "$J/FF4PlayerActivity.kt" 'PAGE_OBJECTIVES' "the tracker has an objectives page"
+has "$J/FF4PlayerActivity.kt" 'Ff4ObjectiveLayout.GOLBEZ_46' \
+    "the 4.6 layout is used for Golbez seeds (its thresholds are at \$21F820)"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4Objectives.kt 'GOLBEZ_46' \
+    "both layouts exist in core"
 has app/src/main/assets/objectives.json '"slug"' "the objective name table ships"
 
 # 2. Returning from Generate or Play lands on the seed list, not halfway back down.
