@@ -31,7 +31,7 @@ object Engines {
 
     val gale = Engine(
         id = "gale",
-        display = "4.7.0.Gale",
+        display = "4.7.0-Gale",
         assetDir = "python_ext",
         dirName = "python_ext",
     )

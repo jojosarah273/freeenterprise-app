@@ -81,7 +81,7 @@ data class Ff4ObjectiveLayout(
     val goldGoal: Long? = null,
 ) {
     companion object {
-        /** 4.7.0.Gale and anything that keeps its layout. */
+        /** 4.7.0-Gale and anything that keeps its layout. */
         val GALE = Ff4ObjectiveLayout(
             thresholds = 0x21F840,
             hardRequired = 0x21FA00,
