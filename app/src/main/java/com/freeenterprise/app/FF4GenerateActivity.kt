@@ -74,8 +74,26 @@ class FF4GenerateActivity : FF4MenuActivity() {
         // the list jump. Nothing is offered until there is something true to offer.
         booting = true
         engine.ensureExtracted(
-            onDone = { engineReady = true; maybeFinishBoot() },
+            onDone = {
+                engineReady = true
+                // A check that ran before the engine was ready returned early; run it
+                // again now, and then see whether boot can finish.
+                if (booting) checkFlags() else refresh()
+                maybeFinishBoot()
+            },
             onError = { booting = false; setStatus("Engine unpack failed: $it", FF4Theme.PINK) }
+        )
+        // A stuck engine must not leave the screen loading for ever.
+        progressHandler.postDelayed(
+            {
+                if (booting) {
+                    booting = false
+                    firstCheckDone = true
+                    setStatus("Engine did not answer \u2014 go back and reopen.", FF4Theme.PINK)
+                    refresh()
+                }
+            },
+            20_000,
         )
         refresh()
     }
@@ -110,6 +128,10 @@ class FF4GenerateActivity : FF4MenuActivity() {
     private fun refresh() {
         if (booting) {
             showBoot()
+            // The validation has to run during boot, not after it: boot waits for its
+            // first answer, so gating it behind boot deadlocked the screen on
+            // "Loading engine and flags..." forever.
+            checkFlags()
             return
         }
         showMenu()
@@ -230,7 +252,10 @@ class FF4GenerateActivity : FF4MenuActivity() {
 
     private fun validateSanitised() {
         val flags = currentFlags()
-        if (flags.isBlank()) return
+        if (flags.isBlank()) {
+            noteFirstCheck()
+            return
+        }
         val token = ++syncToken
         engine.checkFlags(flags) { json ->
             runOnUiThread {

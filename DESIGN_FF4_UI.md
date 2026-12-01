@@ -457,3 +457,15 @@ them when the answers arrived.
 It now opens in a **boot state**: the menu is hidden so there is no cursor, the status line
 reads "Loading engine and flags…", and keys other than Back are ignored. Boot ends when the
 engine is ready *and* the first validation has answered - then the rows appear already true.
+
+### The deadlock this nearly shipped
+
+Boot waits for the first flag validation, so the validation **must** run *during* boot. The
+first version started it only after boot ended, so each waited for the other and the screen sat
+on "Loading engine and flags…" for ever — exactly what a build went out with. Two guards now:
+
+* `refresh()` calls `checkFlags()` inside the booting branch, and the invariant "the flag check
+  still runs while booting (no deadlock)" parses that branch and fails if the call disappears
+  (verified by removing it and watching the invariant fail);
+* a 20 s timeout replaces the loading note with "Engine did not answer — go back and reopen",
+  so no future ordering mistake can trap the screen even if the invariant is missed.

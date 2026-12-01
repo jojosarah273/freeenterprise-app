@@ -293,6 +293,19 @@ has "$J/FF4GenerateActivity.kt" 'Loading engine and flags' \
     "a loading note explains the wait"
 has "$J/FF4GenerateActivity.kt" 'maybeFinishBoot' \
     "boot ends when the engine and the first validation have both answered"
+# Boot waits for the first validation, so the validation MUST start during boot. Gating it
+# behind boot deadlocked the screen on "Loading engine and flags..." forever.
+python3 - <<'PY' || bad "the flag check still runs while booting (no deadlock)"
+import re, sys
+src = open("app/src/main/java/com/freeenterprise/app/FF4GenerateActivity.kt").read()
+body = src[src.index("private fun refresh() {"):]
+body = body[: body.index("\n    }")]
+branch = body[body.index("if (booting) {"): body.index("return", body.index("if (booting) {"))]
+sys.exit(0 if "checkFlags()" in branch else 1)
+PY
+ok "the flag check still runs while booting (no deadlock)"
+has "$J/FF4GenerateActivity.kt" 'Engine did not answer' \
+    "a stuck engine times out instead of loading forever"
 has "$J/FF4Nav.kt" 'object FF4Nav' "screens declare a return anchor"
 has "$J/FF4PlayActivity.kt" 'FF4Nav.returnTo(FF4Nav.ANCHOR_SEED_LIST)' \
     "Generate and Play anchor to the seed list"
