@@ -447,25 +447,26 @@ same history problem reshaped.
 Within a screen, the layers that genuinely nest (seed actions, Manage Save, flag editor
 categories and sections) still pop one at a time - that hierarchy is real.
 
-## Generate waits before it offers anything
+## Generate never rebuilds a menu you have opened
 
 The Generate screen answers asynchronously twice: the engine has to be unpacked, and the flags
-have to be validated. It used to draw its menu immediately, so the player could open the engine
-picker or a preset while both were in flight, and then the whole list was rebuilt underneath
-them when the answers arrived.
+have to be validated. Drawing the list again when those answers arrive is what reset the menu
+underneath the player - you would open the engine picker or a preset, and the list underneath
+would be rebuilt a moment later.
 
-It now opens in a **boot state**: the menu is hidden so there is no cursor, the status line
-reads "Loading engine and flags…", and keys other than Back are ignored. Boot ends when the
-engine is ready *and* the first validation has answered - then the rows appear already true.
+`refresh()` now only ever updates the **root layer**:
 
-### The deadlock this nearly shipped
+```kotlin
+if (menuLayer != "main") return
+```
 
-Boot waits for the first flag validation, so the validation **must** run *during* boot. The
-first version started it only after boot ended, so each waited for the other and the screen sat
-on "Loading engine and flags…" for ever — exactly what a build went out with. Two guards now:
+so a late answer can never disturb a layer the player has opened; the fresh rows are there when
+they come back to it. The status line still says "Loading flags…" while the first validation is
+in flight, which is honest without blocking anything.
 
-* `refresh()` calls `checkFlags()` inside the booting branch, and the invariant "the flag check
-  still runs while booting (no deadlock)" parses that branch and fails if the call disappears
-  (verified by removing it and watching the invariant fail);
-* a 20 s timeout replaces the loading note with "Engine did not answer — go back and reopen",
-  so no future ordering mistake can trap the screen even if the invariant is missed.
+**A boot gate was tried first and removed.** It hid the menu behind a "Loading engine and
+flags…" note until the engine and the first validation had both answered. That made the screen
+wait for the engine before it could do anything - the first version started the validation only
+after the gate opened, so each waited for the other and the screen never loaded, and a build went
+out with exactly that. Even fixed, gating on the engine put a dependency in front of generation
+itself. Nothing now stands between opening the screen and generating a seed.
