@@ -33,7 +33,8 @@ Tick items as they are done; anything unticked is a known gap, not an oversight.
 
 ## Known gaps, stated plainly
 
-- **Desktop** shares `:core` and the menus but is not part of this release; it has no clock overlay.
+- **Desktop** is not published at all — it stays on the dev branch. It shares `:core` and the
+  menus, has no clock overlay yet, and no AppImage/tarball is built for this release.
 - **5.0.0 alpha** seeds are not supported: the engine is a hosted service and its source is not
   published. The tracker is structured for a third layout when that changes (`Ff4ObjectiveLayout`).
 - A party wipe after the final battle has been seen would also record a finish time.

@@ -102,9 +102,25 @@ class FF4PlayActivity : FF4MenuActivity() {
             // fast-forward, so FTA is the honest "how long did this take" figure. Seeds
             // played before FTA was recorded only have RTA; they keep the RTA label rather
             // than passing an unexpanded time off as FTA.
-            val fta = m.ftaSeconds
-            val timeLabel = if (fta != null) "FTA " else "RTA "
-            val timeSeconds = fta ?: m.rtaSeconds
+            // The metadata is the record, but the clock also keeps its totals in prefs;
+            // taking the larger of each means a failed metadata write (or a seed whose
+            // JSON predates the fields) still shows the truth instead of a dash.
+            val key = rom.absolutePath
+            val prefs = getSharedPreferences("race_clock", MODE_PRIVATE)
+            val rtaSeconds = maxOf(
+                m.rtaSeconds ?: 0L,
+                prefs.getLong("banked_$key", 0L) / 1000L,
+            )
+            val ftaSeconds = maxOf(
+                m.ftaSeconds ?: 0L,
+                rtaSeconds + prefs.getLong("banked_fast_$key", 0L) / 1000L,
+            )
+            val timeLabel = if (ftaSeconds > 0L) "FTA " else "RTA "
+            val timeSeconds = when {
+                ftaSeconds > 0L -> ftaSeconds
+                rtaSeconds > 0L -> rtaSeconds
+                else -> null
+            }
             val rtaCol = (timeLabel + (timeSeconds?.let {
                 com.freeenterprise.ff4.Ff4RaceClock.formatShort(it)
             } ?: "-")).padEnd(RTA_COL)

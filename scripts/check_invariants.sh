@@ -340,6 +340,20 @@ has "$J/FF4PlayerActivity.kt" 'checkForFinish' "a finished run is detected"
 has "$J/FF4PlayerActivity.kt" 'previous <= igt' \
     "and only a faster IGT replaces the stored one"
 has "$J/RomLibrary.kt" 'igt_seconds' "the finish time lives in the seed metadata"
+# The clocks were written to the metadata but never read back, so the library showed nothing
+# while the values sat in the file. Every stored field needs both a put and an optLong/opt*.
+python3 - <<'PY' || bad "each stored clock is read back as well as written"
+import re, sys
+src = open("app/src/main/java/com/freeenterprise/app/RomLibrary.kt").read()
+missing = []
+for key in ("igt_seconds", "rta_seconds", "fta_seconds"):
+    writes = len(re.findall(rf'put\("{key}"', src))
+    reads = len(re.findall(rf'o\.(?:optLong|has)\("{key}"', src))
+    if writes < 1 or reads < 2:      # has() and optLong() both appear when read
+        missing.append(key)
+sys.exit(1 if missing else 0)
+PY
+ok "each stored clock is read back as well as written"
 has "$J/FF4PlayActivity.kt" 'ENGINE_COL' "seed rows use fixed columns"
 hasnot "$J/FF4PlayActivity.kt" 'last played ' "and no longer trail a \"last played\" field"
 has "$J/FF4PlayerActivity.kt" 'Ff4ObjectiveLayout.GOLBEZ_46' \

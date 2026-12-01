@@ -108,6 +108,10 @@ data class SeedMeta(
                 created = o.optLong("created"),
                 lastPlayed = o.optLong("last_played"),
                 igtSeconds = if (o.has("igt_seconds")) o.optLong("igt_seconds") else null,
+                // Written by toJson since 0.1.27; without these reads the library showed nothing
+                // even though both values were sitting in the file.
+                rtaSeconds = if (o.has("rta_seconds")) o.optLong("rta_seconds") else null,
+                ftaSeconds = if (o.has("fta_seconds")) o.optLong("fta_seconds") else null,
                 // Old metadata has no engine field; those seeds were all Gale.
                 engine = if (o.has("engine")) o.optString("engine") else "gale",
                 saveName = if (o.has("save_name")) o.optString("save_name") else null,
