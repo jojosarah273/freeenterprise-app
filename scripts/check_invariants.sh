@@ -337,6 +337,12 @@ has "$J/FF4PlayerActivity.kt" 'Ff4Objectives.fromRom' \
 has "$J/FF4PlayerActivity.kt" 'withProgress' "objective progress comes from WRAM"
 has "$J/FF4PlayerActivity.kt" 'PAGE_OBJECTIVES' "the tracker has an objectives page"
 has "$J/FF4PlayerActivity.kt" 'checkForFinish' "a finished run is detected"
+has "$J/FF4PlayerActivity.kt" 'igtLooksReal' \
+    "a finish needs a real clock, not the bytes boot left behind"
+has "$J/FF4PlayerActivity.kt" 'Ff4IgtSanity.plausible' \
+    "and the time must fit the session"
+has "$J/FF4PlayActivity.kt" 'MAX_SECONDS' \
+    "an impossible stored finish is not displayed"
 has "$J/FF4PlayerActivity.kt" 'previous <= igt' \
     "and only a faster IGT replaces the stored one"
 has "$J/RomLibrary.kt" 'igt_seconds' "the finish time lives in the seed metadata"

@@ -278,3 +278,30 @@ bits and the current battle id. A run counts as finished when:
 The IGT at that moment is written to the seed **only if it is lower** than the stored time, so
 finishing again can never worsen a record; a slower finish is reported ("best stays ...") and the
 stored value is left alone.
+
+## 16. When an IGT must not be recorded
+
+A build recorded **1553:56:25** for a two-minute session. That is 5,594,185 seconds, which decodes
+to the WRAM bytes `49 5C 55` — the ASCII `I`, `\`, `U`. The clock lives in ordinary WRAM, and
+before the game initialises it those bytes hold whatever boot or a text buffer left there; the
+finish detector read them and believed a run had ended.
+
+`Ff4IgtSanity` now gates both the detection and the write:
+
+```
+plausible(igt, realSeconds, rate, clockIsRunning) =
+       clockIsRunning                 // the clock has been seen to advance
+   and igt > 0 and igt <= 100 h        // FF4 cannot show more, and no run lasts it
+   and igt <= realSeconds * rate + 10 min
+```
+
+Game time advances at most `rate` seconds per real second, so anything beyond that is not a
+clock. The ten-minute margin covers the gap between the game starting and the first 1 Hz poll.
+
+Two consequences worth knowing:
+
+* the sanity rule runs at detection **and** at the write, because the write is the one place a
+  record can be created;
+* a stored finish that fails the rule is **not displayed** either — the library shows `IGT -`
+  for a seed that already carries a nonsense value from 0.1.26, rather than printing an
+  impossible time. Any genuine finish will replace it, being lower.

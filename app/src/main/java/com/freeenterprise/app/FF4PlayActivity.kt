@@ -115,6 +115,12 @@ class FF4PlayActivity : FF4MenuActivity() {
                 m.ftaSeconds ?: 0L,
                 rtaSeconds + prefs.getLong("banked_fast_$key", 0L) / 1000L,
             )
+            // A stored finish that is not physically possible is not shown: 0.1.26 could
+            // record a nonsense IGT before the clock was real, and a bad number is worse
+            // than an empty one. Any genuine finish will replace it, being lower.
+            val storedIgt = m.igtSeconds?.takeIf {
+                it > 0L && it <= com.freeenterprise.ff4.Ff4IgtSanity.MAX_SECONDS
+            }
             val timeLabel = if (ftaSeconds > 0L) "FTA " else "RTA "
             val timeSeconds = when {
                 ftaSeconds > 0L -> ftaSeconds
@@ -124,7 +130,7 @@ class FF4PlayActivity : FF4MenuActivity() {
             val rtaCol = (timeLabel + (timeSeconds?.let {
                 com.freeenterprise.ff4.Ff4RaceClock.formatShort(it)
             } ?: "-")).padEnd(RTA_COL)
-            val igtCol = ("IGT " + (m.igtSeconds?.let {
+            val igtCol = ("IGT " + (storedIgt?.let {
                 com.freeenterprise.ff4.Ff4RaceClock.formatShort(it)
             } ?: "-")).padEnd(IGT_COL)
             // Fixed icon slots: an icon is two advances and its separator one, so four slots are

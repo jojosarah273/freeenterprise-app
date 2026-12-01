@@ -640,6 +640,10 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
      */
     private fun checkForFinish(wram: ByteArray, igt: Long) {
         if (finishRecorded) return
+        // Nothing is a finish until the game's own clock is real. Before it runs, WRAM holds
+        // whatever boot or a text buffer left there, and both signals below read garbage from
+        // it - a build recorded 1553:56:25 for a two-minute session that way.
+        if (!igtLooksReal(igt)) return
         val battle = (wram[0x800].toInt() and 0xFF) or ((wram[0x801].toInt() and 0xFF) shl 8)
         val finalBattleNow = battle == 0x01B7
         val objectivesDone = objectiveSet?.let {
@@ -658,8 +662,26 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
     }
 
+    /**
+     * Sanity gate for a recorded time: the clock must be running and the value must fit the
+     * session. See [com.freeenterprise.ff4.Ff4IgtSanity] for the rule and the real failure it
+     * was written for.
+     */
+    private fun igtLooksReal(igt: Long): Boolean {
+        val realSeconds = raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()) / 1000
+        return com.freeenterprise.ff4.Ff4IgtSanity.plausible(
+            igtSeconds = igt,
+            realSeconds = realSeconds,
+            rate = raceClock.fastForwardMultiplier,
+            clockIsRunning = raceClock.igtIsLive,
+        )
+    }
+
     /** Store the best IGT for this seed, replacing the stored time only if this one is lower. */
     private fun recordFinish(igt: Long) {
+        // Belt and braces: the gate already ran in checkForFinish, and this is the one place
+        // that writes a record.
+        if (!igtLooksReal(igt)) return
         val file = rom ?: return
         val meta = RomLibrary.readMeta(file)
         val previous = meta.igtSeconds
