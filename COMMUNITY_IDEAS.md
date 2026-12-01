@@ -152,3 +152,36 @@ A glossary page drawn from the wiki's terms would finish it, offline.
    can post and compare.
 3. **Live tracker broadcast** — the single feature the community already pays attention to
    manually, and nobody offers from a phone.
+
+## Addendum: the exotic-fork flag audit
+
+Asked whether any fork has flags we do not offer. I diffed the `flagspec.txt` of every public
+fork in the network against our bundled 4.7.0-Gale spec, then grep-verified each candidate against
+`assets/spec/ui_spec.json` (the tokeniser alone produces false positives: internal slug names, and
+`-doorsrando` style flags whose `[category]` tails it strips).
+
+**What we already have** (and the wiki does not always say so): `-doorsrando`, `-entrancesrando`,
+`-exp:noboost`, `-exp:kicheckbonus`, `Tmintier`, `Kstart:*`, `Sno:*`, `Kmiab`, `Smixed`. Doors and
+entrances ship in the spec and are hidden by `DOORS_ENABLED = false`.
+
+**Genuinely absent**, verified by `grep` returning zero:
+
+| Flags | Where they live | What they are |
+| --- | --- | --- |
+| `-exp:geometric`, `-exp:geometric0`…`90`, `-exp:boost50/100`, `-exp:objectivebonus*`, `-exp:miabbonus*`, `-exp:moonbonus*`, `-exp:zonkbonus*`, `-exp:crystalbonus`, `-exp:maxlevelbonus`, `-exp:split` | jayp12323's fork (the wiki's "beta site") and Galeswift's unreleased `main` | an experience-bonus system: XP awarded for key items, objectives, zonks, MIABs and progress |
+| `Cj:spells`, `Cj:abilities` | jayp12323, Galeswift `main` — **and our own 4.6.0-Golbez bundle** | randomize job spells / job commands |
+| `-fusoya:{location,maybe,nerfed,sequential_p,sequential_r,vanilla}` | Galeswift `main` | FuSoYa placement and power options |
+| `Obosscollector:N`, `Ogoldhunter:N`, `Omode:{bosscollector,dkmatter,goldhunter}` | Galeswift `main` | a newer, structured objective syntax |
+| `-vanilla:{agility,growup,hobs,z}` | jayp12323 and Galeswift `main` | vanilla locks for individual subsystems |
+| `Klstmiab`, `Kstart:darkcrystal` | Galeswift `main` | key item in the last MIAB; start with the Dark Crystal |
+| `-calmness` | jayp12323 | unattributed; needs reading before it is worth offering |
+
+**The conclusion is more interesting than the list.** There is no truly alien fork: the extras
+cluster into exactly two buckets — **Galeswift's own unreleased `main`** (the next Gale release,
+ahead of the 4.7.0 snapshot we bundle) and **jayp12323's beta fork**, which shares much of the
+same experience work. "4.6.3-gale" is not one of them; it is an older release of the lineage we
+already ship.
+
+And a flag is not a checkbox: each of these changes ROM patches, so offering one means shipping
+*that engine*, not extending our menus. Which is precisely what the engine-pack idea in §6 is
+for — a directory, a manifest, a lock check, and provenance in the UI.
