@@ -29,6 +29,12 @@ data class SeedMeta(
      * finished. Only a *faster* finish replaces it.
      */
     val igtSeconds: Long? = null,
+    /**
+     * Real time spent on this seed so far, in seconds, written whenever a session ends -
+     * finished or not. It is the race clock's cumulative total, so leaving and returning
+     * adds to it rather than replacing it.
+     */
+    val rtaSeconds: Long? = null,
     /** File name of this session's battery save, kept in FF4_FE beside the ROM. */
     val saveName: String? = null,
     /**
@@ -64,6 +70,7 @@ data class SeedMeta(
         put("created", created)
         put("last_played", lastPlayed)
         igtSeconds?.let { put("igt_seconds", it) }
+        rtaSeconds?.let { put("rta_seconds", it) }
         put("engine", engine)
         if (saveName != null) put("save_name", saveName)
         if (seenKeyItems.isNotEmpty()) {

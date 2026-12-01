@@ -97,8 +97,14 @@ class FF4PlayActivity : FF4MenuActivity() {
             // the font at all (glyph 0) and would shift everything after it.
             val seedCol = m.seed.ifBlank { "?" }.take(SEED_COL).padEnd(SEED_COL)
             val engineCol = Engines.byId(m.engine).display.padEnd(ENGINE_COL)
+            // Real time spent on the seed, then its best in-game finish. Both use the
+            // compact form (M:SS, hours only past the hour) because a run over an hour is
+            // rare enough that the field would otherwise cost a column in every row.
+            val rtaCol = ("RTA " + (m.rtaSeconds?.let {
+                com.freeenterprise.ff4.Ff4RaceClock.formatShort(it)
+            } ?: "-")).padEnd(RTA_COL)
             val igtCol = ("IGT " + (m.igtSeconds?.let {
-                com.freeenterprise.ff4.Ff4RaceClock.format(it)
+                com.freeenterprise.ff4.Ff4RaceClock.formatShort(it)
             } ?: "-")).padEnd(IGT_COL)
             // Fixed icon slots: an icon is two advances and its separator one, so four slots are
             // the same width whether the seed has one check or four.
@@ -121,7 +127,7 @@ class FF4PlayActivity : FF4MenuActivity() {
             label.append(" - ")
             val metaStart = label.length
             label.append(seedCol).append(iconField).append(" ")
-                .append(engineCol).append(igtCol)
+                .append(engineCol).append(rtaCol).append(igtCol)
             label.setSpan(
                 android.text.style.RelativeSizeSpan(META_SCALE), metaStart, label.length,
                 android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
@@ -364,7 +370,8 @@ class FF4PlayActivity : FF4MenuActivity() {
         private const val ICON_SLOTS = 4     // ring, sword, shield, shirt
         private const val ICON_CHARS = 3    // two advances for the icon, one for its separator
         private const val ENGINE_COL = 13
-        private const val IGT_COL = 12
+        private const val RTA_COL = 10
+        private const val IGT_COL = 10
 
         private const val MODE_LIST = 0
         private const val MODE_ACTIONS = 1

@@ -719,9 +719,23 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
 
     private fun persistRaceClock() {
         val seed = intent.getStringExtra("rom") ?: return
-        val p = raceClockPrefs()
-        p.edit().putLong("banked_$seed", raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()))
-            .apply()
+        val elapsedMs = raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime())
+        raceClockPrefs().edit().putLong("banked_$seed", elapsedMs).apply()
+
+        // Also write the running total onto the seed, so the library can show how long has
+        // been spent on it without reading the clock's own storage. Cumulative by design:
+        // this is the race clock's total, not this session's contribution, so it cannot
+        // double count however often it runs.
+        val file = rom ?: return
+        try {
+            val meta = RomLibrary.readMeta(file)
+            val seconds = elapsedMs / 1000
+            if (meta.rtaSeconds != seconds) {
+                RomLibrary.writeMeta(file, meta.copy(rtaSeconds = seconds))
+            }
+        } catch (_: Exception) {
+            // A library that cannot be written must not interrupt play.
+        }
     }
 
     private fun restoreRaceClock() {

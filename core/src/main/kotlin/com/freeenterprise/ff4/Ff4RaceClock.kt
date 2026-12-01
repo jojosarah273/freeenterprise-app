@@ -205,6 +205,21 @@ class Ff4RaceClock {
         fun formatMs(totalMs: Long): String = format(totalMs.coerceAtLeast(0L) / 1000)
 
         /**
+         * Compact form for the seed list: `M:SS`, or `H:MM:SS` once an hour has passed.
+         *
+         * A run lasting an hour is rare enough that the extra field would spend space every
+         * row to save an alignment once; pad the result if a column needs it.
+         */
+        fun formatShort(totalSeconds: Long): String {
+            val s = totalSeconds.coerceAtLeast(0L)
+            val hours = s / 3600
+            val minutes = (s % 3600) / 60
+            val seconds = s % 60
+            return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds)
+            else "%d:%02d".format(minutes, seconds)
+        }
+
+        /**
          * The game clock, from the four bytes at WRAM `$16A3`–`$16A6`.
          *
          * Measured on a running save by stepping frames and dumping WRAM:

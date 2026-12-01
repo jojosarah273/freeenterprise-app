@@ -161,6 +161,16 @@ class Ff4RaceClockTest {
     }
 
     @Test
+    fun compactTimesDropTheHourUntilThereIsOne() {
+        assertEquals("0:00", Ff4RaceClock.formatShort(0))
+        assertEquals("0:59", Ff4RaceClock.formatShort(59))
+        assertEquals("4:16", Ff4RaceClock.formatShort(256))
+        assertEquals("59:59", Ff4RaceClock.formatShort(59 * 60 + 59))
+        assertEquals("1:00:00", Ff4RaceClock.formatShort(3600))
+        assertEquals("2:04:11", Ff4RaceClock.formatShort(2 * 3600 + 4 * 60 + 11))
+    }
+
+    @Test
     fun decodesTheClockAsATotalSecondCounter() {
         // Measured layout: $16A3 is a frame counter and $16A4-$16A6 are one 24-bit
         // count of seconds. Frames must never be read as seconds.
