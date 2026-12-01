@@ -169,6 +169,9 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         val file = File(romPath)
         if (!file.exists()) { finish(); return }
         rom = file
+        // The phone's rate, known up front so FTA is right even when fast-forward was used
+        // in an earlier session and is not toggled this one.
+        raceClock.fastForwardMultiplier = 3
 
         surfaceView = SurfaceView(this).apply {
             holder.addCallback(this@FF4PlayerActivity)
@@ -239,6 +242,7 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
 
     override fun onDestroy() {
         super.onDestroy()
+        persistRaceClock()
         stopSession()
     }
 
@@ -273,6 +277,7 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     }
 
     private fun stopSession() {
+        persistRaceClock()
         watchdogRunnable?.let { mainHandler.removeCallbacks(it) }
         watchdogRunnable = null
         session?.stop()
@@ -717,31 +722,62 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     // --- persistence: the banked total survives leaving the app ---
     private fun raceClockPrefs() = getSharedPreferences("race_clock", MODE_PRIVATE)
 
+    /**
+     * Write the clocks to the seed and to storage.
+     *
+     * Both totals are cumulative - the race clock carries them across sessions - so this is
+     * idempotent: running it on every pause, on the surface going away and on destroy cannot
+     * double count. FTA is stored as a total in the metadata (what the library shows) and as
+     * the *extra* over RTA in prefs, which is the form the clock needs to resume.
+     */
     private fun persistRaceClock() {
         val seed = intent.getStringExtra("rom") ?: return
-        val elapsedMs = raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime())
-        raceClockPrefs().edit().putLong("banked_$seed", elapsedMs).apply()
+        val now = android.os.SystemClock.elapsedRealtime()
+        val rtaMs = raceClock.elapsedMs(now)
+        val ftaMs = raceClock.fastElapsedMs(now).coerceAtLeast(rtaMs)
+        raceClockPrefs().edit()
+            .putLong("banked_$seed", rtaMs)
+            .putLong("banked_fast_$seed", ftaMs - rtaMs)
+            .apply()
 
-        // Also write the running total onto the seed, so the library can show how long has
-        // been spent on it without reading the clock's own storage. Cumulative by design:
-        // this is the race clock's total, not this session's contribution, so it cannot
-        // double count however often it runs.
         val file = rom ?: return
         try {
             val meta = RomLibrary.readMeta(file)
-            val seconds = elapsedMs / 1000
-            if (meta.rtaSeconds != seconds) {
-                RomLibrary.writeMeta(file, meta.copy(rtaSeconds = seconds))
+            val rtaSeconds = rtaMs / 1000
+            val ftaSeconds = ftaMs / 1000
+            if (meta.rtaSeconds != rtaSeconds || meta.ftaSeconds != ftaSeconds) {
+                RomLibrary.writeMeta(
+                    file, meta.copy(rtaSeconds = rtaSeconds, ftaSeconds = ftaSeconds),
+                )
             }
         } catch (_: Exception) {
             // A library that cannot be written must not interrupt play.
         }
     }
 
+    /**
+     * Pick the clocks up where the last session left them.
+     *
+     * The seed's metadata is the authority - it survives cleared preferences and a renamed
+     * file - and prefs are the crash cache; the larger of each pair wins so a stale write
+     * can never lose time. FTA is restored as the *extra* over RTA, which is what the clock
+     * accumulates internally.
+     */
     private fun restoreRaceClock() {
         val seed = intent.getStringExtra("rom") ?: return
-        val banked = raceClockPrefs().getLong("banked_$seed", 0L)
-        if (banked > 0L) raceClock.adoptBanked(banked)
+        val prefs = raceClockPrefs()
+        val meta = try { rom?.let { RomLibrary.readMeta(it) } } catch (_: Exception) { null }
+        val rtaMs = maxOf(
+            (meta?.rtaSeconds ?: 0L) * 1000L,
+            prefs.getLong("banked_$seed", 0L),
+        )
+        val ftaMs = maxOf(
+            (meta?.ftaSeconds ?: 0L) * 1000L,
+            rtaMs + prefs.getLong("banked_fast_$seed", 0L),
+        )
+        if (rtaMs > 0L || ftaMs > 0L) {
+            raceClock.adoptBanked(rtaMs, (ftaMs - rtaMs).coerceAtLeast(0L))
+        }
     }
 
     private fun showError(message: String) {

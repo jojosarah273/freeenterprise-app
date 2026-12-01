@@ -481,7 +481,6 @@ class FF4GenerateActivity : FF4MenuActivity() {
             if (v != null) for (i in 0 until v.length()) verification.add(v.getString(i))
             val flags = o.optString("flags")
             val source = java.io.File(sourcePath)
-            android.util.Log.i("FEGen", "generated seed=$seed source=$sourcePath exists=${source.exists()}")
 
             if (!source.exists()) {
                 setStatus("Engine finished but the ROM file is missing:\n$sourcePath", FF4Theme.PINK)
@@ -533,10 +532,6 @@ class FF4GenerateActivity : FF4MenuActivity() {
             }
 
             val visible = RomLibrary.listRoms(this).any { it.absolutePath == libraryFile.absolutePath }
-            android.util.Log.i(
-                "FEGen",
-                "library=${libraryFile.absolutePath} visible=$visible folder=${RomLibrary.folder(this).absolutePath}"
-            )
             if (!visible) {
                 setStatus("Saved, but the library cannot see it yet:\n${libraryFile.absolutePath}", FF4Theme.PINK)
                 showMenu()

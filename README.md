@@ -16,6 +16,28 @@ telemetry of any kind.
 
 ---
 
+<!-- BEGIN GENERATED -->
+## This build
+
+- **Version** `0.1.27` (versionCode `57`) — Android
+- **Tests** 139 unit tests across `:core` and `:desktop`, plus the invariant
+  suite that guards behaviours this project has broken before (`scripts/check_invariants.sh`)
+
+| Engine | Provenance | Availability |
+| --- | --- | --- |
+| `4.7.0-Gale` | upstream 4.7.0 release | bundled in every build |
+| `4.6.0-Golbez` | fork `78950fd` | bundled in dev builds |
+
+## Documents
+
+- [`DESIGN_FF4_UI.md`](DESIGN_FF4_UI.md) — how the FF4 menus are built and why they read identically on both platforms
+- [`TRACKER_OBJECTIVES.md`](TRACKER_OBJECTIVES.md) — the in-game tracker: key items, checks, and alternative objectives read from the ROM
+- [`RACE_CLOCK_THEORY.md`](RACE_CLOCK_THEORY.md) — the three clocks (IGT, FTA, RTA) and what each one means
+- [`ENGINE_FAIL_STATES.md`](ENGINE_FAIL_STATES.md) — what can go wrong at generation time, and how the app says so
+- [`GOLBEZ_STATUS.md`](GOLBEZ_STATUS.md) — the Golbez engine: every measured claim, and the audit trail
+- [`RELEASING.md`](RELEASING.md) — how a release is cut
+<!-- END GENERATED -->
+
 ## Contents
 
 - [What it does](#what-it-does)

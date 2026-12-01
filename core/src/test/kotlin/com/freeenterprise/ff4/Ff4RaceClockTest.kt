@@ -141,6 +141,32 @@ class Ff4RaceClockTest {
     }
 
     @Test
+    fun clocksSurviveLeavingAndReturningToASeed() {
+        // The round trip that was broken: RTA was stored and restored, but the extra FTA
+        // earns from fast-forward was not, so FTA restarted from RTA on every reopen.
+        val first = Ff4RaceClock()
+        first.fastForwardMultiplier = 3
+        first.begin(monoMs = 0, igt = 0)
+        first.setFastForward(true, monoMs = 10_000)      // 10 s at 3x: 20 s of extra
+        first.onHidden(monoMs = 20_000)
+        val rta = first.elapsedMs(20_000)
+        val fta = first.fastElapsedMs(20_000)
+        assertEquals(20_000L, rta)
+        assertEquals(40_000L, fta)
+
+        // What the app writes: RTA, plus FTA - RTA as the extra.
+        val reopened = Ff4RaceClock()
+        reopened.fastForwardMultiplier = 3
+        reopened.adoptBanked(rta, fta - rta)
+        assertEquals("RTA resumes", 20_000L, reopened.elapsedMs(999_999))
+        assertEquals("FTA resumes with its fast-forward credit", 40_000L, reopened.fastElapsedMs(999_999))
+
+        reopened.onVisible(monoMs = 999_999)
+        assertEquals(25_000L, reopened.elapsedMs(1_004_999))
+        assertEquals(45_000L, reopened.fastElapsedMs(1_004_999))
+    }
+
+    @Test
     fun aNewAttemptClearsTheFastForwardTotal() {
         val c = Ff4RaceClock()
         c.begin(monoMs = 0, igt = 0)

@@ -97,10 +97,15 @@ class FF4PlayActivity : FF4MenuActivity() {
             // the font at all (glyph 0) and would shift everything after it.
             val seedCol = m.seed.ifBlank { "?" }.take(SEED_COL).padEnd(SEED_COL)
             val engineCol = Engines.byId(m.engine).display.padEnd(ENGINE_COL)
-            // Real time spent on the seed, then its best in-game finish. Both use the
-            // compact form (M:SS, hours only past the hour) because a run over an hour is
-            // rare enough that the field would otherwise cost a column in every row.
-            val rtaCol = ("RTA " + (m.rtaSeconds?.let {
+            // Time spent, then the best in-game finish. The first field is FTA - real time
+            // with fast-forward expanded to its rate - because competition does not allow
+            // fast-forward, so FTA is the honest "how long did this take" figure. Seeds
+            // played before FTA was recorded only have RTA; they keep the RTA label rather
+            // than passing an unexpanded time off as FTA.
+            val fta = m.ftaSeconds
+            val timeLabel = if (fta != null) "FTA " else "RTA "
+            val timeSeconds = fta ?: m.rtaSeconds
+            val rtaCol = (timeLabel + (timeSeconds?.let {
                 com.freeenterprise.ff4.Ff4RaceClock.formatShort(it)
             } ?: "-")).padEnd(RTA_COL)
             val igtCol = ("IGT " + (m.igtSeconds?.let {
