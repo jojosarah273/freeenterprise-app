@@ -1,0 +1,181 @@
+# Tracker with alternative objectives — research and design
+
+The in-game tracker currently lists key-item checks. Seeds can instead carry **alternative
+objectives** ("Defeat Milon", "Complete the Tower of Zot", "Defeat 5 bosses"), and the tracker has
+to show those, with a tick when each is met, without the player opening the FE website.
+
+Everything below was measured against the bundled engine and real generated seeds. Nothing here is
+inferred from a wiki.
+
+## 1. What was audited, and what each source is good for
+
+| Source | What it covers | Verdict |
+| --- | --- | --- |
+| **FE engine** — `FreeEnt/scripts/tracker.f4c`, `objectives.f4c`, `rewards.py`, `objective_data.py`, `compile_objective_spec.py` | the tracker RAM map **and** the whole objective system | authoritative; the ROM itself reads these |
+| **MaikaTracker** (`sg4e/MaikaTracker`, the most-used community tracker, SNI-based) | key items, used items, reward-slot "checked" bits, key-item locations | validates our addresses exactly; **no objectives** |
+| **enewey/ff4fe-tracker** (the FE author's own web tracker) | key items, rewards, locations | same scope; **no objectives** |
+| FE's in-game tracker screen (in the ROM) | objectives **and** checks | reads the arrays below — the model to copy |
+
+So objectives are only modelled inside FE itself. Third-party trackers are useful precisely
+because they independently confirm the addresses we already use, and because their absence of
+objective support tells us there is no competing convention to match.
+
+MaikaTracker's constants, for the record:
+
+```java
+FOUND_ADDR = 0x7E1500      // key items found
+USED_ADDR  = 0x7E1503      // key items consumed
+CHECKED_ADDR = 0x7E1510    // reward-slot "checked" bits
+FOUND_LOCATION_ADDR = 0x707080   // key item locations (SRAM)
+```
+
+## 2. The map (measured)
+
+### Live state, WRAM
+
+| Address | Meaning | Evidence |
+| --- | --- | --- |
+| `$7E1500` | key items **found**, bitfield (bit 0 = Package … bit 16 = Crystal) | `tracker.f4c`, MaikaTracker |
+| `$7E1503` | key items **used** | `tracker.f4c`, MaikaTracker |
+| `$7E1510` | **reward-slot checked** bits, ids `0x00`–`0x60` (13 bytes). `0x20` = first item slot, `0x5D` = "objective reward" | `tracker.f4c`, `rewards.py`, MaikaTracker |
+| `$7E1520` | **objective progress**, one byte per objective *slot* `0..31` | `objectives.f4c` |
+
+### Live state, SRAM
+
+| Address | Meaning |
+| --- | --- |
+| `$7072E0` | objective **staging** (increments not yet applied to `$7E1520`) |
+| `$707080` | key-item **locations**, 2 bytes per item — how FE's tracker knows where things are without a spoiler |
+
+### Per-seed configuration, ROM (LoROM bus → file offset)
+
+| Bus | File | Meaning |
+| --- | --- | --- |
+| `$21F0FC` | `0x10F0FC` | **objective count** (0 = no objectives) |
+| `$21F0F9` | `0x10F0F9` | objectives **required** to win |
+| `$21F800` | `0x10F800` | objective **codes**, one byte per slot, ≤ 32 slots |
+| `$21F840` | `0x10F840` | per-slot **threshold** (how many ticks count as done) |
+| `$21F860` | `0x10F860` | boss-slot map (for boss-collector objectives) |
+| `$21FA00` | `0x10FA00` | hard-required count |
+| `$21FA04` | `0x10FA04` | boss collector id |
+| `$21FA0B` / `$21FA0C` | `0x10FA0B` / `0x10FA0C` | gated objective id / required count |
+
+## 3. Measured behaviour, on real seeds
+
+| Flags | ROM `count` | `required` | IDs | thresholds | Spoiler |
+| --- | --- | --- | --- | --- | --- |
+| `O1:boss_milon/O2:quest_zot/Oreq:2/Owin:game` | 2 | 2 | `0x27`, `0x4C` | 1, 1 | "1. Defeat Milon / 2. Complete the Tower of Zot" |
+| `Omode:bosscollector5` | 1 | 1 | `0x6B` | **5** | "1. Defeat 5 bosses" |
+| `Onone` | **0** | 0 | all `0x00` | — | no OBJECTIVES section |
+
+Two facts worth stating plainly:
+
+* `0x27` = `boss_milon`, `0x4C` = `quest_zot` in `objective_data.py`, so **codes are stable ids**
+  and the name table is the engine's.
+* a multi-tick objective is exactly `progress >= threshold`: boss-collector 5 carries threshold 5,
+  which is what `Objectives__StageProgress` compares against.
+
+`Objectives__StageProgress` (in `objectives.f4c`) searches `Objectives__IDs` for the code just
+achieved, then bumps `Objectives__Staging[slot]` unless `progress + staging >= threshold`. A
+separate `Objectives__ApplyStagedProgress` folds staging into `Objectives__Progress`. **Both the
+in-game tracker and we read the same `$7E1520`**, so our ticks cannot disagree with the ROM's.
+
+## 4. Which tracker to show — the discriminator
+
+Read the seed's own ROM, not the spoiler and not the flags:
+
+```
+count = rom[0x10F0FC]
+count > 0  -> objective mode: show objectives first
+count == 0 -> classic mode: show key items (today's behaviour)
+```
+
+This is a property of the built seed, so it survives renamed seeds, imported saves and seeds made
+by an older app version. The spoiler is used only as a *fallback* if a code is missing from our
+name table.
+
+## 5. Completion, including the awkward cases
+
+```
+done(i)  = progress[i] >= threshold[i]
+complete = count of done(i) >= required
+counter  = "3/5" when threshold > 1
+```
+
+* **Gated objectives** (`Ogated:*`): the ROM stores only one gated id and its required count. We
+  show the gate as `locked` until enough other objectives are done, and never claim it is
+  completable.
+* **Hard-required objectives** (`Ohardreq:*` → `$21FA00`): more than `required` may be needed; the
+  footer shows both numbers honestly ("2 of 3 · 1 more required").
+* **External objectives** (`Omode:external`): the player satisfies them outside the game, so there
+  is no RAM signal. Shown with no tick and the note "manual".
+* **Staging lag**: if an increment is still in staging, `progress` lags by that much — exactly as
+  the in-game tracker shows, which is the point.
+* **Undo**: progress never decreases; nothing to handle.
+
+## 6. Names for the codes
+
+A generated table, not a hand-written one:
+
+* `scripts/make_objective_table.py` reads `FreeEnt/objective_data.py` from the bundled engine and
+  writes `app/src/main/assets/objectives.json` (`code → {slug, desc, reward}`);
+* an invariant fails if the JSON does not match the engine's current table, so a new objective in a
+  future engine cannot silently render as "unknown (0x6C)";
+* `internal_` slugs are kept but not displayed.
+
+## 7. Tracker pages afterwards
+
+| Page | When | Contents |
+| --- | --- | --- |
+| Objectives | `count > 0` | one line per objective: tick, text, `3/5` when a counter; footer "N of M complete · K more required" |
+| Key items | always | today's list, from `$7E1500` |
+| Checks | always | reward slots from **`$7E1510` bits** rather than the spoiler, so it works for seeds whose spoiler we do not have |
+
+Moving Checks onto `$7E1510` is a small win on its own: it removes the last dependency on the
+spoiler for tracking, and matches what every community tracker reads.
+
+## 8. Win condition — and the race clock
+
+`Owin:game` (completing objectives wins) and `Owin:crystal` (completing them awards the Crystal)
+mean a run can end **without** fighting Zeromus. The finish detector added for the race clock only
+watched battle `$01B7`, so objective runs would never stop their clocks. Add, in the same place:
+
+```
+finished = (battle 0x01B7 victory)  OR  (objectiveCount > 0 AND doneCount >= required)
+```
+
+`Oreq:N` is readable from `$21F0F9`, so this needs nothing from the flags string.
+
+## 9. Risks
+
+| Risk | Handling |
+| --- | --- |
+| Engine renumbers or adds objectives | table generated from the engine + invariant; unknown codes printed as `0x6C` rather than hidden |
+| Threshold 0 or count > 32 | clamped; slots past `count` ignored |
+| Same objective twice in a seed | each slot listed separately, as the ROM does |
+| Reading WRAM while the ROM tracker is open | read-only, no interference |
+| `$7E1510` extent | 13 bytes for ids `0x00`–`0x60`; read exactly that range |
+
+## 10. Tests
+
+Pure `:core` functions, no emulator:
+
+* `objectivesFromRom(bytes, count, required, ids, thresholds)` → model, with the two measured
+  fixtures (Milon+Zot, boss-collector-5);
+* tick/counter rendering: `0/5`, `5/5` → done; threshold 1 never shows a counter;
+* aggregate: `2 of 3`, `3 of 3` complete, required > count clamped;
+* gated objective shows locked until the gate opens;
+* unknown code falls back to the spoiler text, then to `0x6C`;
+* discriminator: count 0 → no objectives page (the `Onone` fixture).
+
+## 11. Implementation order
+
+1. `scripts/make_objective_table.py` + `objectives.json` + invariant.
+2. `:core` objective model and formatting, with the fixtures above.
+3. Android tracker: read `count`/`IDs`/`thresholds` from the seed ROM once at session start, read
+   `$7E1520` with the existing 1 Hz WRAM poll, show the Objectives page when `count > 0`.
+4. Move Checks onto `$7E1510`.
+5. Finish detection for `Owin:*` via the objective aggregate.
+6. Desktop parity (same `:core` model).
+
+Steps 1–3 are the visible feature; 4–5 close the gaps this research exposed.
