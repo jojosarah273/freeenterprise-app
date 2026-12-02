@@ -25,13 +25,9 @@ object Presets {
                 for (j in 0 until ps.length()) {
                     val p = ps.getJSONObject(j)
                     val flags = p.getString("flags")
-                    // Skip presets that use doors/entrances randomization while
-                    // that feature is hidden in the editor (see UiSpec).
-                    if (!UiSpec.DOORS_ENABLED &&
-                        Regex("(doors|entrances)rando", RegexOption.IGNORE_CASE).containsMatchIn(flags)
-                    ) {
-                        continue
-                    }
+                    // A preset using a disabled feature would set flags the editor cannot
+                    // show; both read the one switch in :core.
+                    if (com.freeenterprise.ff4.Ff4FlagEditor.usesHiddenFeature(flags)) continue
                     list.add(
                         Preset(
                             name = p.getString("name"),

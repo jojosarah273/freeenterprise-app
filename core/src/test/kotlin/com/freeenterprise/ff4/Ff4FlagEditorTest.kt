@@ -102,11 +102,18 @@ class Ff4FlagEditorTest {
     }
 
     @Test
-    fun `doors and entrances randomization are hidden`() {
-        assertTrue(Ff4FlagEditor.isHidden("-doorsrando:basic"))
-        assertTrue(Ff4FlagEditor.isHidden("@entrancesrando"))
+    fun `doors and entrances randomization are offered`() {
+        // They were hidden once; the switch in :core is now on, so the editor shows the section
+        // and presets that use it are no longer filtered out.
+        assertTrue(Ff4FlagEditor.DOORS_ENABLED)
+        assertFalse(Ff4FlagEditor.isHidden("-doorsrando:basic"))
+        assertFalse(Ff4FlagEditor.isHidden("@entrancesrando"))
         assertFalse(Ff4FlagEditor.isHidden("Kmain"))
-        assertTrue(Ff4FlagEditor.usesHiddenFeature("Kmain -doorsrando:basic"))
+        assertFalse(Ff4FlagEditor.usesHiddenFeature("Kmain -doorsrando:basic"))
         assertFalse(Ff4FlagEditor.usesHiddenFeature("Kmain Cvanilla"))
+        // The predicate still recognises the family, which is what a future gate would need.
+        assertTrue(Ff4FlagEditor.isDoorsFamily("-doorsrando:all"))
+        assertTrue(Ff4FlagEditor.isDoorsFamily("@entrancesrando"))
+        assertFalse(Ff4FlagEditor.isDoorsFamily("Kmain"))
     }
 }

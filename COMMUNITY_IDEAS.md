@@ -97,12 +97,14 @@ tournament logs, an engine *version* picker — one pack per version, each with 
 verification — is a genuinely useful archival feature. It is also cheap for us: an engine is a
 directory, a manifest and a lock check.
 
-### 7. Doors and entrances
+### 7. Doors and entrances — shipped
 
-The spec for doors/entrances randomization is already bundled and deliberately hidden
-(`DOORS_ENABLED = false`). The ecosystem has dedicated door trackers because doors are hard to
-keep straight; ours could be a tracker *page* with the door you are standing next to. This is the
-largest remaining flag surface we do not expose.
+Offered as its own **DOORS** section since 0.2.9 (`Ff4FlagEditor.DOORS_ENABLED = true`). It is the
+smallest surface we had hidden: two selectors, five values each.
+
+What is still open is *tracking*: the ecosystem has dedicated door trackers because shuffled
+connections are hard to keep straight, and we have no page for "the door you are standing next to".
+That is worth doing, and it is the last piece of doors support rather than the first.
 
 ### 8. MSU-1 audio packs
 
@@ -162,7 +164,7 @@ fork in the network against our bundled 4.7.0-Gale spec, then grep-verified each
 
 **What we already have** (and the wiki does not always say so): `-doorsrando`, `-entrancesrando`,
 `-exp:noboost`, `-exp:kicheckbonus`, `Tmintier`, `Kstart:*`, `Sno:*`, `Kmiab`, `Smixed`. Doors and
-entrances ship in the spec and are hidden by `DOORS_ENABLED = false`.
+entrances ship in the spec and are offered with everything else.
 
 **Genuinely absent**, verified by `grep` returning zero:
 

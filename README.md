@@ -19,7 +19,7 @@ telemetry of any kind.
 <!-- BEGIN GENERATED -->
 ## This build
 
-- **Version** `0.2.8-beta` (versionCode `66`) — Android
+- **Version** `0.2.9-beta` (versionCode `67`) — Android
 - **Tests** 148 unit tests across `:core` and `:desktop`, plus the invariant
   suite that guards behaviours this project has broken before (`scripts/check_invariants.sh`)
 
@@ -228,9 +228,9 @@ means are picked up automatically (metadata inferred from the filename).
 | AES | `pyaes` (MIT) |
 | Emulator | **Snes9x 1.63**, `libretro` port |
 
-Doors/entrances randomization is **bundled but hidden** from the menus; flipping
-`UiSpec.DOORS_ENABLED` to `true` is the whole change. See
-`DESIGN_FF4_UI.md` §11.
+Doors and entrances randomization is offered in the editor as its own **DOORS** section — shuffle
+the map connections as well as the contents. The engine has carried it since 4.7.0; the menu now
+shows it like any other section. See `DESIGN_FF4_UI.md` §11.
 
 ## Branches
 

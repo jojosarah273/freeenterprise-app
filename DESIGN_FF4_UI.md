@@ -396,29 +396,24 @@ the byte alignment. The tracker mirrors this exactly.
 
 ---
 
-## 11. Doors/entrances randomization — bundled but hidden
+## 11. Doors/entrances randomization — offered
 
-We ship upstream **4.7.0.Gale** (`DoorsRando` branch), which contains the door
-and entrance randomizers. They are **not offered in our menus yet**:
+We ship upstream **4.7.0.Gale**, whose `DoorsRando` branch contains the door and entrance
+randomizers, and they are offered in the editor as their own **DOORS** section.
 
 | Where | Mechanism |
 |---|---|
-| Editor/model | `UiSpec.DOORS_ENABLED = false` — the `DOORS` section and every `-doorsrando:*` / `-entrancesrando:*` / `@doorsrando` / `@entrancesrando` control are skipped at parse time |
-| Presets | `Presets.load` drops any preset whose flags mention doors/entrances (drops *Doorway To Tomorrow*, *Shufflemarket Sweep*) |
-| Engine | Untouched and fully present: `doors_rando.py`, `doors.csvdb`, `scripts/doorsrando.f4c`, `scripts/map_history_extension.f4c` |
+| Editor/model | `Ff4FlagEditor.DOORS_ENABLED = true` in `:core` — the `DOORS` section and its `-doorsrando:*` / `-entrancesrando:*` selectors are parsed like every other section |
+| Presets | `Presets.load` filters a preset only if it uses a *disabled* feature, so the doors presets (*Doorway To Tomorrow*, *Shufflemarket Sweep*) now load |
+| Engine | `doors_rando.py`, `doors.csvdb`, `scripts/doorsrando.f4c`, `scripts/map_history_extension.f4c` |
 
-Doors randomization is **flag-gated** upstream — `generator.py` only adds the doors
-scripts and calls `doors_rando.apply()` when a `(doors|entrances)rando` flag is
-present. With those flags unset (which our UI guarantees) the doors machinery
-never runs, so non-doors seeds match the live site exactly.
+Doors randomization is **flag-gated** upstream: `generator.py` only adds the doors scripts and calls
+`doors_rando.apply()` when a `(doors|entrances)rando` flag is present. With the flags unset the
+machinery never runs, so non-doors seeds are untouched by the feature existing.
 
-**To enable later:** flip `UiSpec.DOORS_ENABLED` to `true` and remove the preset
-filter. The spec, engine and assets are already in place — that is the whole
-change. Note `databases.py` opens `doors.csvdb` at import time even when unused,
-so that asset must stay bundled regardless.
-
-Not to be confused with `Ekeep:doors` ("Preserve TrapDoor fights"), which is an
-ordinary encounter option and is **kept**.
+The switch lives in one place. It used to be duplicated in `:app` and `:core`, which meant flipping
+one left the other filtering presets the editor would happily show; the editor and the preset loader
+now both read `Ff4FlagEditor.DOORS_ENABLED`.
 
 ## Navigation: anchors, not a history stack
 

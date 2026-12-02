@@ -1,5 +1,6 @@
 package com.freeenterprise.app
 
+import com.freeenterprise.ff4.Ff4FlagEditor
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -25,18 +26,14 @@ class UiSection(val title: String, val controls: List<UiControl>)
 /**
  * Parses assets/spec/ui_spec.json (extracted from the site's compiled uispec.js).
  *
- * Doors/entrances randomization ships in the engine (4.7.0-Gale) but is not
- * offered in our menus yet. Flip [DOORS_ENABLED] to true to light it up — the
- * spec, engine and assets are already in place. See DESIGN_FF4_UI.md §11.
+ * Which flags exist is the engine's business; this only decides what the menu shows. The one
+ * exception is the doors/entrances switch in `:core` ([Ff4FlagEditor.DOORS_ENABLED]), kept there
+ * so the editor and the preset loader cannot disagree about it.
  */
 object UiSpec {
-    /** Doors & entrances randomization are bundled but hidden for now. */
-    const val DOORS_ENABLED = false
+    val DOORS_ENABLED: Boolean get() = Ff4FlagEditor.DOORS_ENABLED
 
-    /** Matches -doorsrando:*, -entrancesrando:*, @doorsrando, @entrancesrando. */
-    private val DOORS_RE = Regex("^-?@?(doors|entrances)rando", RegexOption.IGNORE_CASE)
-
-    fun isHidden(flag: String): Boolean = !DOORS_ENABLED && DOORS_RE.containsMatchIn(flag)
+    fun isHidden(flag: String): Boolean = !DOORS_ENABLED && Ff4FlagEditor.isDoorsFamily(flag)
 
     fun parse(raw: String): List<UiSection> {
         val sections = mutableListOf<UiSection>()

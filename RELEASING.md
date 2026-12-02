@@ -120,7 +120,7 @@ Sideload the attached APK. Your seeds, saves and save states live in
 `/storage/emulated/0/FF4_FE` **outside** the app, so they survive reinstalling.
 
 ### Known limitations
-- Doors/entrances randomization is bundled but hidden from the menus
+- Doors/entrances randomization is offered (its own DOORS section)
 - The checks tracker shows counts per world/area, not per-check locations yet
 
 **SHA-256:** `<checksum>`

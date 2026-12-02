@@ -40,30 +40,18 @@ memory + the seed's own metadata; no server.
 
 ---
 
-## 2. Doors / entrances randomization
+## 2. Doors / entrances randomization — shipped
 
-**Status: built, hidden.** The bundled engine is 4.7.0.Gale, which contains the
-full doors/entrances randomizer. It is not offered in the menus yet:
-`UiSpec.DOORS_ENABLED = false` filters the `DOORS` section and every
-`-doorsrando:*` / `-entrancesrando:*` control, and two doors presets are skipped.
+**Status: offered.** The bundled 4.7.0.Gale engine contains the full doors/entrances randomizer, and
+the editor exposes it as its own **DOORS** section: two selectors with five values each (`normal`,
+`gated`, `blueplanet`, `why`, `all`). The preset loader no longer filters the doors presets.
 
-**Why it was deferred.** It is a large, complicated ruleset, and we wanted a
-stable base first.
+`Ff4FlagEditor.DOORS_ENABLED` in `:core` is the single switch; the editor and the preset loader both
+read it. Doors randomization is flag-gated upstream, so with the flags unset nothing about the doors
+machinery affects a seed.
 
-**To enable** — the spec, engine and assets are already in place:
-1. Flip `UiSpec.DOORS_ENABLED` to `true`.
-2. Remove the doors filter from `Presets.load`.
-3. Test the door-scope variants (`normal`, `gated`, `blueplanet`, `why`, `all`)
-   plus the `starting_underground` interaction.
-4. Nothing else — `doors_rando.py`, `doors.csvdb`, `doorsrando.f4c` and
-   `map_history_extension.f4c` already ship, and upstream gates them on flags so
-   they are dormant while hidden.
-
-**Worth checking when enabled:** door randomization changes map connectivity, so
-it interacts with objective/key-item logic. Verify a few seeds against the
-website's own output before exposing it.
-
----
+**What remains** is tracking, not flags: the ecosystem has dedicated door trackers, and we have no
+page for "the door you are standing next to". That is a tracker feature rather than a randomizer one.
 
 ## 3. Refined UI
 

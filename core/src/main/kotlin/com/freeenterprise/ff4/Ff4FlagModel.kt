@@ -126,15 +126,25 @@ class Ff4FlagEditor(private val sections: List<Ff4FlagSection>) {
     }
 
     companion object {
-        /** Doors and entrances randomization ship in the engine but are not offered. */
-        const val DOORS_ENABLED = false
+        /**
+         * Doors and entrances randomization are offered like any other section: two selectors
+         * with five values each. The effect on a run is large - the map connections themselves
+         * are shuffled - but the menu is small.
+         *
+         * This is the only switch. The editor and the preset loader both read it here, because
+         * while it was duplicated a flip in one left the other filtering presets the editor would
+         * happily show.
+         */
+        const val DOORS_ENABLED = true
 
         private val DOORS = Regex("^-?@?(doors|entrances)rando", RegexOption.IGNORE_CASE)
 
-        fun isHidden(flag: String): Boolean = !DOORS_ENABLED && DOORS.containsMatchIn(flag)
+        /** True for any flag in the doors/entrances family. */
+        fun isDoorsFamily(flag: String): Boolean = DOORS.containsMatchIn(flag)
 
-        /** Presets that use the hidden feature are filtered out the same way. */
-        fun usesHiddenFeature(flags: String): Boolean =
-            !DOORS_ENABLED && Regex("(doors|entrances)rando", RegexOption.IGNORE_CASE).containsMatchIn(flags)
+        fun isHidden(flag: String): Boolean = !DOORS_ENABLED && isDoorsFamily(flag)
+
+        /** Presets that use a disabled feature are filtered out the same way. */
+        fun usesHiddenFeature(flags: String): Boolean = !DOORS_ENABLED && isDoorsFamily(flags)
     }
 }

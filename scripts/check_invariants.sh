@@ -18,6 +18,18 @@ bad()  { printf '  \033[31mFAIL\033[0m %s\n' "$1"; fails=$((fails+1)); }
 has()    { grep -q -- "$2" "$1" && ok "$3" || bad "$3"; }
 hasnot() { grep -q -- "$2" "$1" && bad "$3" || ok "$3"; }
 
+echo "Doors and entrances are offered"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4FlagModel.kt 'const val DOORS_ENABLED = true' \
+    "the switch is on"
+has "$J/UiSpec.kt" 'Ff4FlagEditor.DOORS_ENABLED' \
+    "the editor reads the one switch in :core"
+has "$J/Presets.kt" 'usesHiddenFeature' \
+    "and the preset loader reads the same one"
+hasnot "$J/UiSpec.kt" 'const val DOORS_ENABLED' \
+    "the switch is not duplicated in the app"
+has core/src/test/kotlin/com/freeenterprise/ff4/Ff4FlagEditorTest.kt 'are offered' \
+    "a test pins the section as offered"
+
 echo "Menu logic a player can trust"
 has "$J/FF4FlagEditorActivity.kt" 'flagsLoaded' \
     "the editor cannot publish an empty model before the decode"
