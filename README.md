@@ -25,8 +25,8 @@ telemetry of any kind.
 
 | Engine | Provenance | Availability |
 | --- | --- | --- |
-| `4.7.0-Gale` | upstream 4.7.0 release | bundled in every build |
-| `4.6.0-Golbez` | fork `78950fd` | bundled in dev builds |
+| `4.7.0-Gale` | upstream 4.7.0 release | **default** in every build |
+| `4.6.0-Golbez` | fork `78950fd` | bundled; choose it per seed - never the default |
 
 ## Documents
 

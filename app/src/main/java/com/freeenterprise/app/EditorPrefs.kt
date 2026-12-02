@@ -100,6 +100,17 @@ object EditorPrefs {
     }
 
     /** Which randomizer engine Generate uses. Defaults to the production engine. */
+    /**
+     * Whether the player has already been introduced to the Golbez fork. It is asked once, so
+     * the fork is deliberate without nagging everyone who tries it.
+     */
+    fun golbezIntroSeen(context: Context): Boolean =
+        prefs(context).getBoolean("golbez_intro_seen", false)
+
+    fun setGolbezIntroSeen(context: Context) {
+        prefs(context).edit().putBoolean("golbez_intro_seen", true).apply()
+    }
+
     fun engine(context: Context): String =
         prefs(context).getString(KEY_ENGINE, Engines.gale.id) ?: Engines.gale.id
 

@@ -73,11 +73,13 @@ each glyph slot is one advance. The old `·` separator was removed: it is not in
 ## Engines
 
 - **4.7.0-Gale** — the upstream 4.7.0 release, in every build.
-- **4.6.0-Golbez** — the playable-Golbez fork, upstream `78950fd`: one battle sprite and palette for
-  every Golbez slot, Paladin Cecil on `pc0` with all map palettes vanilla, a custom level curve on
-  Cecil's EXP thresholds, curated weapon and dark-armor access with a Darkness base kit, the Void and
-  Abyss sets with tiered treasure loot, Venom and Warp in the starting magic, and the fork's name in
-  the title and ending.
+- **4.6.0-Golbez** — also bundled, but **never chosen for you**: it is a fork, offered as a row in
+  the Generate screen and skipped entirely unless you open that row and pick it. One battle sprite
+  and palette for every Golbez slot, Paladin Cecil on `pc0` with all map palettes vanilla, a custom
+  level curve on Cecil's EXP thresholds, curated weapon and dark-armor access with a Darkness base
+  kit, the Void and Abyss sets with tiered treasure loot, Venom and Warp in the starting magic, and
+  the fork's name in the title and ending. New seeds always start on Gale again, and every seed
+  records the engine that built it.
 
 Two upstream bugs are patched in our bundle and reported upstream: the AES key length crash, and
 the duplicate-Ribbon reward crash (`Kmoon`), which the fork has since adopted.

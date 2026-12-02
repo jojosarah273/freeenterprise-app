@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.EditText
 import com.freeenterprise.ff4.Ff4Action
 import com.freeenterprise.ff4.Ff4Rows
+import com.freeenterprise.app.ff4ui.FF4Dialog
 import com.freeenterprise.app.ff4ui.FF4Menu
 import com.freeenterprise.app.ff4ui.FF4MenuActivity
 import com.freeenterprise.app.ff4ui.FF4ProgressOverlay
@@ -346,9 +347,41 @@ class FF4GenerateActivity : FF4MenuActivity() {
         setStatus("Engine — options, presets and validation follow this choice.", FF4Theme.WHITE)
         setHint("A  Select      B  Back")
         submitMenu("engines", Engines.all.map { engine ->
-            FF4Menu.Item(engine.display, if (engine.id == selected.id) "selected" else "")
+            FF4Menu.Item(
+                engine.display,
+                if (engine.id == selected.id) "selected" else "",
+                subtitle = engine.note,
+            )
         }) { i ->
             val picked = Engines.all.getOrNull(i) ?: return@submitMenu
+            if (picked.id == Engines.golbez.id && !EditorPrefs.golbezIntroSeen(this)) {
+                // Said once, when it is first chosen: what it is, that it is not the default,
+                // and that its behaviour comes from the fork rather than from the app.
+                FF4Dialog.confirm(
+                    this,
+                    "Golbez engine",
+                    "4.6.0-Golbez is a fork of the randomizer, not the randomizer: it\n" +
+                        "replaces FuSoYa with a playable Golbez, changes his gear and\n" +
+                        "level curve, and keeps one battle sprite for every slot.\n" +
+                        "Seeds remember their engine; new seeds start on Gale again.",
+                    yes = "Use Golbez",
+                    no = "Cancel",
+                    onYes = {
+                        EditorPrefs.setGolbezIntroSeen(this)
+                        EditorPrefs.setEngine(this, picked.id)
+                        FlagSession.clear()
+                        lastValid = null
+                        setStatus(
+                            "Engine: ${picked.display}\n" +
+                                "Your flag selection was cleared - each engine has its own flags.",
+                            FF4Theme.YELLOW,
+                        )
+                        showMenu()
+                    },
+                    onNo = { showEnginePicker() },
+                )
+                return@submitMenu
+            }
             if (picked.id != selected.id) {
                 EditorPrefs.setEngine(this, picked.id)
                 FlagSession.clear()

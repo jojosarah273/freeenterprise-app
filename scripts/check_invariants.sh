@@ -477,6 +477,11 @@ has "$J/FF4FlagEditorActivity.kt" 'refreshCategoryCounts' \
 # Gale when the selected engine is unusable.
 has "$J/Engines.kt" 'fun selectedOrNull'      "the engine lookup can refuse"
 has "$J/Engines.kt" 'fun resetToDefault'      "there is one way back to the default"
+# Golbez is bundled, deliberate, and introduced once.
+has "$J/Engines.kt" 'val note:' "each engine explains itself in the picker"
+has "$J/FF4GenerateActivity.kt" 'subtitle = engine.note' "the picker shows that note"
+has "$J/FF4GenerateActivity.kt" 'golbezIntroSeen' "the fork is introduced the first time it is chosen"
+has "$J/EditorPrefs.kt" 'golbez_intro_seen' "and remembered as introduced"
 has "$J/FF4MainActivity.kt" 'Engines.resetToDefault(this)' \
     "the base menu resets the engine"
 has "$J/FF4GenerateActivity.kt" 'Engines.resetToDefault(this)' \

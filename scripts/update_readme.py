@@ -52,14 +52,14 @@ def engines():
         manifest = os.path.join(assets, asset, "manifest.json")
         if asset == "python_ext":
             out.append(("gale", labels.get("gale", "4.7.0-Gale"),
-                        "upstream 4.7.0 release", "bundled in every build"))
+                        "upstream 4.7.0 release", "**default** in every build"))
             continue
         if not os.path.exists(manifest):
             continue
         m = json.load(open(manifest, encoding="utf-8"))
         out.append((m.get("id", "golbez"), m.get("display", labels.get("golbez", "4.6.0-Golbez")),
                     "fork `" + m.get("upstream_commit", "?")[:9] + "`",
-                    "bundled in dev builds"))
+                    "bundled; choose it per seed - never the default"))
     return out
 
 

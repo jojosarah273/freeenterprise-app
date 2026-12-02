@@ -12,9 +12,9 @@ import java.io.File
  * selected engine's rows, validation runs against the selected engine's own
  * FlagSet, and the seed records which engine built it.
  *
- * Gale is the production engine and the default. GOLBEZ ships in dev builds to
- * try the multiple-engine flow; production keeps Gale alone until that is
- * deliberately widened.
+ * Gale is the default in every build. GOLBEZ is bundled but never chosen for you: it is a
+ * fork that replaces FuSoYa with a playable Golbez, so a player who wants plain randomizer
+ * play never has to meet it, and choosing it is a deliberate act on the Generate screen.
  */
 object Engines {
 
@@ -27,6 +27,8 @@ object Engines {
         val assetDir: String,
         /** Where it is extracted in app storage. */
         val dirName: String,
+        /** One line for the engine picker, so the choice is informed rather than guessed. */
+        val note: String,
     )
 
     val gale = Engine(
@@ -34,6 +36,7 @@ object Engines {
         display = "4.7.0-Gale",
         assetDir = "python_ext",
         dirName = "python_ext",
+        note = "the randomizer, default",
     )
 
     val golbez = Engine(
@@ -41,6 +44,7 @@ object Engines {
         display = "4.6.0-Golbez",
         assetDir = "engine_golbez",
         dirName = "engine_golbez",
+        note = "fork: FuSoYa replaced by a playable Golbez",
     )
 
     val all: List<Engine> = listOf(gale, golbez)
