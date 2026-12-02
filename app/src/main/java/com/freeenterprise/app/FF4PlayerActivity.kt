@@ -654,6 +654,17 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     private var cutsceneLength = 0
     /** Last diagnostic line written, so a fight in progress does not fill the log. */
     private var lastFinishProbe: String? = null
+    /**
+     * The most recent believable clock reading.
+     *
+     * The ending begins with `jsr InitRAM` (cutscene.asm `_d66b`), which clears the clock along
+     * with everything else in RAM. By the time any ending signal exists, the clock has already
+     * restarted at zero - a run that reported 0:03:06 was measuring three minutes of cutscene.
+     * The finish therefore has to be the last reading from before that wipe.
+     */
+    private var lastGoodIgt = 0L
+    /** Why the last record happened, for the log. */
+    private var finishSignal = ""
 
     /**
      * A run is finished when the final battle has been won, or when an objective seed's
@@ -678,7 +689,7 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         // Nothing is a finish until the game's own clock is real. Before it runs, WRAM holds
         // whatever boot or a text buffer left there, and both signals below read garbage from
         // it - a build recorded 1553:56:25 for a two-minute session that way.
-        if (!igtLooksReal(igt)) return
+        if (!igtLooksReal(igt) && lastGoodIgt == 0L) return
         val battle = (wram[0x800].toInt() and 0xFF) or ((wram[0x801].toInt() and 0xFF) shl 8)
         val finalBattleNow = battle == 0x01B7
         val objectivesDone = objectiveSet?.let {
@@ -700,7 +711,19 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         // Matching any of the three keeps the record honest if the order ever changes, and the
         // earliest match is the solar system, because that is when it starts.
         val endingCutscene = cutsceneId in 0..2 && cutsceneLength in ENDING_CUTSCENE_LENGTHS
-        val wonZeromus = sawFinalBattle && endingCutscene
+        // The ending wipes RAM the moment it starts, so the battle id is cleared and the clock
+        // restarts at zero. Both of those are the ending beginning - right where the solar
+        // system appears - and the cutscene length catches it if the wipe ever stops happening.
+        val ramWipedByEnding = battle == 0
+        val endingSignal = endingCutscene || ramWipedByEnding || !battleActive
+        val wonZeromus = sawFinalBattle && endingSignal
+        if (wonZeromus && finishSignal.isEmpty()) {
+            finishSignal = when {
+                endingCutscene -> "ending cutscene (len=0x%04X)".format(cutsceneLength)
+                ramWipedByEnding -> "ram wiped by the ending"
+                else -> "battle ended"
+            }
+        }
         if (!wonZeromus && !objectivesDone) {
             if (sawFinalBattle) {
                 val probe = "battle=0x%04X active=%s cutscene=%d len=0x%04X partyAlive=%s igt=%s"
@@ -715,16 +738,21 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         }
 
         finishRecorded = true
+        // Anything the ending is doing to the clock now is cutscene time; the run's time is the
+        // last reading from before it started.
+        val finalIgt = if (igtLooksReal(igt)) igt else lastGoodIgt
         AppLog.event(
             "finish",
-            "igt=${com.freeenterprise.ff4.Ff4RaceClock.format(igt)} " +
+            "signal=$finishSignal " +
+                "igt=${com.freeenterprise.ff4.Ff4RaceClock.format(finalIgt)} " +
+                "live=${com.freeenterprise.ff4.Ff4RaceClock.format(igt)} " +
                 "fta=${com.freeenterprise.ff4.Ff4RaceClock.formatMs(raceClock.fastElapsedMs(android.os.SystemClock.elapsedRealtime()))} " +
                 "rta=${com.freeenterprise.ff4.Ff4RaceClock.formatMs(raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()))} " +
                 "via=${if (objectivesDone) "objectives" else "credits"} " +
                     "cutscene=$cutsceneId len=0x%04X resets=${raceClock.restarts}"
                         .format(cutsceneLength),
         )
-        recordFinish(igt)
+        recordFinish(finalIgt)
     }
 
     private fun toast(message: String) {
@@ -830,6 +858,7 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
                     secondsHigh2 = wram[0x6A6].toInt(),
                 )
                 raceClock.observeIgt(igt)
+                if (igtLooksReal(igt)) lastGoodIgt = igt
                 checkForFinish(wram, igt)
             }
             runOnUiThread {

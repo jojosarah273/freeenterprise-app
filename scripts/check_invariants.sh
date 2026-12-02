@@ -366,6 +366,12 @@ has "$J/FF4PlayerActivity.kt" 'PAGE_OBJECTIVES' "the tracker has an objectives p
 has "$J/FF4PlayerActivity.kt" 'checkForFinish' "a finished run is detected"
 has "$J/FF4PlayerActivity.kt" 'cutsceneId in 0..2' \
     "the ending cutscene is the finish signal, not a guess about the battle"
+has "$J/FF4PlayerActivity.kt" 'lastGoodIgt' \
+    "the finish uses the reading from before the ending wipes RAM"
+has "$J/FF4PlayerActivity.kt" 'recordFinish(finalIgt)' \
+    "and records that, not the cutscene clock"
+has "$J/FF4PlayerActivity.kt" 'ramWipedByEnding' \
+    "the RAM wipe the ending performs is an ending signal in itself"
 has "$J/FF4PlayerActivity.kt" 'ENDING_CUTSCENE_LENGTHS' \
     "identified by its length, because the id alone cannot tell them apart (0 is also idle)"
 has "$J/FF4PlayerActivity.kt" '0x13E0, 0x0A80, 0x0A20' \
