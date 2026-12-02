@@ -49,8 +49,19 @@ class FF4MainActivity : FF4MenuActivity() {
         progressOverlay = null
     }
 
+    /** An APK downloaded and waiting only for Android's install permission. */
+    private var pendingUpdate: java.io.File? = null
+
     override fun onResume() {
         super.onResume()
+        // Coming back from granting "install unknown apps": finish the install the player
+        // already asked for instead of making them find the button again.
+        val waiting = pendingUpdate
+        if (waiting != null && waiting.exists() && AppInstaller.canInstall(this)) {
+            pendingUpdate = null
+            beginInstall(waiting)
+            return
+        }
         refresh()
     }
 
@@ -225,7 +236,7 @@ class FF4MainActivity : FF4MenuActivity() {
             setHint(networkDiagnosis())
             submitMenu("update", listOf(
                 FF4Menu.Item("Try again"),
-                FF4Menu.Item("Open release page", "in a browser"),
+                FF4Menu.Item("Open release page", "fallback"),
                 FF4Menu.Item("Back"),
             )) { i ->
                 when (i) {
@@ -439,6 +450,8 @@ class FF4MainActivity : FF4MenuActivity() {
 
     private fun beginInstall(apkFile: java.io.File) {
         if (!AppInstaller.canInstall(this)) {
+            // The download is kept: onResume picks it up once permission is granted.
+            pendingUpdate = apkFile
             setStatus(
                 "Android needs your permission before it will install an update.\n\n" +
                     "Allow \"Install unknown apps\" for Free Enterprise, then come back and\n" +
@@ -464,14 +477,29 @@ class FF4MainActivity : FF4MenuActivity() {
             return
         }
 
+        pendingUpdate = null
         InstallResultReceiver.remember(this)
         InstallResultReceiver.onResult = { message ->
             if (message != null) {
                 setStatus("Update failed:\n$message", FF4Theme.PINK)
                 submitMenu("update", listOf(FF4Menu.Item("Back to menu"))) { showMainMenu() }
             } else {
-                // The install was accepted; Android replaces us and restarts the app.
+                // The install was accepted; Android normally replaces and restarts us.
+                // Some devices leave the old process running, so offer the restart too.
                 setStatus("Installing… the app will restart on the new version.", FF4Theme.GREEN)
+                setHint("A  Select")
+                submitMenu("update", listOf(
+                    FF4Menu.Item("Restart now"),
+                    FF4Menu.Item("Back to menu"),
+                )) { i ->
+                    if (i == 0) {
+                        val relaunch = packageManager.getLaunchIntentForPackage(packageName)
+                        if (relaunch != null) startActivity(relaunch) else showMainMenu()
+                        finish()
+                    } else {
+                        showMainMenu()
+                    }
+                }
             }
         }
         try {

@@ -18,6 +18,13 @@ bad()  { printf '  \033[31mFAIL\033[0m %s\n' "$1"; fails=$((fails+1)); }
 has()    { grep -q -- "$2" "$1" && ok "$3" || bad "$3"; }
 hasnot() { grep -q -- "$2" "$1" && bad "$3" || ok "$3"; }
 
+echo "Updates install in the app"
+has "$J/AppInstaller.kt" 'packageInstaller' "the APK is committed to an installer session"
+has "$J/AppInstaller.kt" 'canRequestPackageInstalls' "the install permission is checked"
+has "$J/FF4MainActivity.kt" 'pendingUpdate' "a download waiting on permission is remembered"
+has "$J/FF4MainActivity.kt" 'Restart now' "and the player is offered the restart"
+has "$J/AppInstaller.kt" 'installedSignerSha256' "the download must be signed by our key"
+
 echo "Diagnostics a tester can actually send"
 has "$J/AppLog.kt" 'freeenterprise.log' "logs go to a readable file"
 has "$J/AppLog.kt" 'RomLibrary.folder(context)' \
