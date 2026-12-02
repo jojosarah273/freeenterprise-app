@@ -103,3 +103,16 @@ the duplicate-Ribbon reward crash (`Kmoon`), which the fork has since adopted.
   battle has been seen would also record a time.
 - Seeds generated before 0.1.27 have no FTA recorded, so their rows keep the RTA label rather than
   passing an unexpanded time off as FTA.
+
+---
+
+**Published** as a pre-release (public beta) on `main`, tag `v0.1.27`, versionCode 57.
+
+- APK `freeenterprise-app-0.1.27.apk` — sha256 `5112435ec5b0d6893537e1e663a18c052dff789586ca1a46ad8855247ffcf4cc`
+- Signed with the same key as 0.1.26 (cert SHA-256 `ffb5a6e0…`), so in-app updates from 0.1.26
+  will install over it rather than refusing.
+- Published as a pre-release on purpose: `releases/latest` still resolves to v0.1.26, so nobody on
+  the stable channel is moved onto a beta. Testers install from the release page directly.
+
+To promote it once the beta has found no new bugs: edit the release and clear "pre-release", which
+moves `releases/latest` onto it and lets every 0.1.26 install find it through "Check for updates".
