@@ -402,6 +402,18 @@ sys.exit(1 if missing else 0)
 PY
 ok "each stored clock is read back as well as written"
 has "$J/FF4PlayActivity.kt" 'ENGINE_COL' "seed rows use fixed columns"
+# "FTA 0:00:00" is 11 characters; a narrower column leaves padEnd nothing to add and the next
+# label ends up against the value, which is exactly what was reported.
+python3 - <<'PY' || bad "the time columns are wide enough for H:MM:SS"
+import re, sys
+src = open("app/src/main/java/com/freeenterprise/app/FF4PlayActivity.kt").read()
+m = re.search(r'TIME_COL\s*=\s*(\d+)', src)
+n = int(m.group(1)) if m else 0
+sys.exit(0 if n >= 12 else 1)
+PY
+ok "the time columns are wide enough for H:MM:SS"
+has "$J/FF4PlayActivity.kt" "append(rtaCol).append(' ')" \
+    "and a space is written between the two times regardless"
 hasnot "$J/FF4PlayActivity.kt" 'last played ' "and no longer trail a \"last played\" field"
 has "$J/FF4PlayerActivity.kt" 'Ff4ObjectiveLayout.GOLBEZ_46' \
     "the 4.6 layout is used for Golbez seeds (its thresholds are at \$21F820)"

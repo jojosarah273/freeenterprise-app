@@ -154,7 +154,7 @@ class FF4PlayActivity : FF4MenuActivity() {
             label.append(" - ")
             val metaStart = label.length
             label.append(seedCol).append(iconField).append(" ")
-                .append(engineCol).append(rtaCol).append(igtCol)
+                .append(engineCol).append(rtaCol).append(' ').append(igtCol)
             label.setSpan(
                 android.text.style.RelativeSizeSpan(META_SCALE), metaStart, label.length,
                 android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
@@ -397,8 +397,13 @@ class FF4PlayActivity : FF4MenuActivity() {
         private const val ICON_SLOTS = 4     // ring, sword, shield, shirt
         private const val ICON_CHARS = 3    // two advances for the icon, one for its separator
         private const val ENGINE_COL = 13
-        private const val RTA_COL = 10
-        private const val IGT_COL = 10
+        /**
+         * Room for "FTA " plus the widest compact time ("H:MM:SS" = 7), with a trailing space:
+         * at 10 the padding had nothing to add and the next label sat against the value.
+         */
+        private const val TIME_COL = 12
+        private const val RTA_COL = TIME_COL
+        private const val IGT_COL = TIME_COL
 
         private const val MODE_LIST = 0
         private const val MODE_ACTIONS = 1
