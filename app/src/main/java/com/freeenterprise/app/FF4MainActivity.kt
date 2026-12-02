@@ -597,6 +597,7 @@ class FF4MainActivity : FF4MenuActivity() {
                 FF4Menu.Item("Interface", if (ff4) "FF4 style" else "Classic"),
                 FF4Menu.Item("Appearance", "colors & size"),
                 FF4Menu.Item("Open classic UI now", ""),
+                FF4Menu.Item("Share diagnostics log", "freeenterprise.log"),
                 FF4Menu.Item("Back", ""),
             )) { i ->
             when (i) {
@@ -607,8 +608,41 @@ class FF4MainActivity : FF4MenuActivity() {
                 }
                 1 -> EditorSettingsDialog.show(this) { }
                 2 -> startActivity(Intent(this, MainActivity::class.java))
-                3 -> showMainMenu()
+                3 -> shareLog()
+                4 -> showMainMenu()
             }
+        }
+    }
+
+    /**
+     * Hand the log to whatever the player uses to send things.
+     *
+     * The file sits in `FF4_FE/logs`, which the existing FileProvider already exposes, so a
+     * tester can attach it to a bug report without Shizuku, root or a cable.
+     */
+    private fun shareLog() {
+        val file = AppLog.path()
+        if (file == null || !file.exists()) {
+            setStatus("No log yet - it is written as you use the app.", FF4Theme.YELLOW)
+            return
+        }
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                this, "$packageName.fileprovider", file,
+            )
+            startActivity(
+                Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_SUBJECT, "Free Enterprise log")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    },
+                    "Share diagnostics log",
+                )
+            )
+        } catch (e: Exception) {
+            setStatus("Could not share the log: ${e.message}", FF4Theme.PINK)
         }
     }
 

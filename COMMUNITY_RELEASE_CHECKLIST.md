@@ -20,6 +20,24 @@ Tick items as they are done; anything unticked is a known gap, not an oversight.
 | No ROM in the app | verified — the user supplies their own FF2 (US) dump |
 | Licences | MIT (code, icon, cursor), CC0 (font), Snes9x and SDL2 notices retained |
 
+## Bug reports without telemetry
+
+There is no telemetry, and app-private storage is invisible without Shizuku or root, so the app
+writes a plain-text log where the player can find it:
+
+```
+FF4_FE/logs/freeenterprise.log        (rotates at 512 KB to freeenterprise.1.log)
+```
+
+It records the app build, device, storage mode, active engine and extracted build, each
+generation (engine, seed, flags, and the engine's own error text), finishes (IGT/FTA/RTA, how it
+was detected, resets), clock resets, and any ignored impossible clock with the numbers that made it
+implausible. It records no game data, no personal data and no ROM contents. **Settings → Share
+diagnostics log** hands the file to any share target through the existing FileProvider, so a
+tester can attach it to a GitHub issue without a cable.
+
+What to ask for in a report: the log, the seed, the engine, and what they expected to happen.
+
 ## Before publishing
 
 1. `git checkout main && git merge --no-ff dev`

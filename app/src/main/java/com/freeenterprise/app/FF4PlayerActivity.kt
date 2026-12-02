@@ -553,6 +553,7 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
                     "Reset clock"
                 ) {
                     raceClock.reset(android.os.SystemClock.elapsedRealtime(), raceClock.igtSeconds)
+                    AppLog.event("clock", "reset by the player at igt=${raceClock.igtSeconds}s")
                     persistRaceClock()
                     closePause()
                 }
@@ -655,6 +656,13 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         if (!wonZeromus && !objectivesDone) return
 
         finishRecorded = true
+        AppLog.event(
+            "finish",
+            "igt=${com.freeenterprise.ff4.Ff4RaceClock.format(igt)} " +
+                "fta=${com.freeenterprise.ff4.Ff4RaceClock.formatMs(raceClock.fastElapsedMs(android.os.SystemClock.elapsedRealtime()))} " +
+                "rta=${com.freeenterprise.ff4.Ff4RaceClock.formatMs(raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()))} " +
+                "via=${if (objectivesDone) "objectives" else "zeromus"} resets=${raceClock.restarts}",
+        )
         recordFinish(igt)
     }
 
@@ -669,13 +677,18 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
      */
     private fun igtLooksReal(igt: Long): Boolean {
         val realSeconds = raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()) / 1000
-        return com.freeenterprise.ff4.Ff4IgtSanity.plausible(
+        val ok = com.freeenterprise.ff4.Ff4IgtSanity.plausible(
             igtSeconds = igt,
             realSeconds = realSeconds,
             rate = raceClock.fastForwardMultiplier,
             clockIsRunning = raceClock.igtIsLive,
         )
+        if (!ok) {
+            AppLog.event("finish", "ignored: igt=${igt}s real=${realSeconds}s live=${raceClock.igtIsLive}")
+        }
+        return ok
     }
+
 
     /** Store the best IGT for this seed, replacing the stored time only if this one is lower. */
     private fun recordFinish(igt: Long) {

@@ -18,6 +18,17 @@ bad()  { printf '  \033[31mFAIL\033[0m %s\n' "$1"; fails=$((fails+1)); }
 has()    { grep -q -- "$2" "$1" && ok "$3" || bad "$3"; }
 hasnot() { grep -q -- "$2" "$1" && bad "$3" || ok "$3"; }
 
+echo "Diagnostics a tester can actually send"
+has "$J/AppLog.kt" 'freeenterprise.log' "logs go to a readable file"
+has "$J/AppLog.kt" 'RomLibrary.folder(context)' \
+    "in the FF4_FE folder the player already uses"
+has "$J/AppLog.kt" 'MAX_BYTES' "the log rotates instead of growing forever"
+has "$J/FeApp.kt" 'setDefaultUncaughtExceptionHandler' \
+    "crashes are written to the log"
+has "$J/FF4MainActivity.kt" 'shareLog' "Settings can share it"
+has "$J/FF4GenerateActivity.kt" 'AppLog.event(' "generation is logged"
+has "$J/FF4PlayerActivity.kt" 'AppLog.event(' "finishes and ignored clocks are logged"
+
 echo "Documentation stays current"
 python3 scripts/update_readme.py --check >/dev/null 2>&1 && ok "README's generated block is current" \
     || bad "README's generated block is stale (run scripts/update_readme.py)"

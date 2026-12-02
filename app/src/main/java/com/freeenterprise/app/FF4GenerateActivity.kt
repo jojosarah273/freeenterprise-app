@@ -404,6 +404,11 @@ class FF4GenerateActivity : FF4MenuActivity() {
             return
         }
         generating = true
+        AppLog.event(
+            "generate",
+            "engine=${Engines.selected(this).display} seed=${currentSeed().ifBlank { "(random)" }} " +
+                "flags=${currentFlags().take(300)}",
+        )
         setStatus("Generating — this can take up to a minute…", FF4Theme.YELLOW)
         setHint("Please wait…")
         // Modal progress window: nothing is usable during generation, so we
@@ -463,6 +468,7 @@ class FF4GenerateActivity : FF4MenuActivity() {
             val o = JSONObject(json)
             if (o.optString("status") != "ok") {
                 setStatus("Generation failed: ${o.optString("error")}", FF4Theme.PINK)
+                AppLog.error("generate", "failed: ${o.optString("error")}")
                 showMenu()
                 return
             }
