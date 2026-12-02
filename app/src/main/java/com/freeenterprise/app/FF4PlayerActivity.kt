@@ -650,6 +650,8 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     private var battleActive = true
     /** `$7E0064`: the cutscene id. 0/1/2 are the ending's three cutscenes. -1 until read. */
     private var cutsceneId = -1
+    /** `$7E006A`: the current cutscene's length, which identifies it. 0 until read. */
+    private var cutsceneLength = 0
     /** Last diagnostic line written, so a fight in progress does not fill the log. */
     private var lastFinishProbe: String? = null
 
@@ -689,17 +691,21 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         // unrecorded. What does change is the battle-active flag, and a win leaves the party
         // standing where a wipe does not.
         val battleOver = !battleActive || battle != 0x01B7
-        // The ending is a cutscene, and this is its id: 0 = SolarSystem1, 1 = SolarSystem2,
-        // 2 = EndCredits. Only the ending plays them, so after the final battle this is the
-        // credits starting, not a guess about the battle's aftermath.
-        val endingStarted = cutsceneId in 0..2
-        val wonZeromus = sawFinalBattle && battleOver && endingStarted
+        // The ending is three cutscenes and the finish belongs to the first of them - the
+        // solar system appearing, which is where the game shows your time. Their lengths, from
+        // cutscene.asm, are what identify them:
+        //   SolarSystem1 (prophecy, planets appear)  $13E0   <- the moment to record
+        //   SolarSystem2 (moon departs)              $0A80
+        //   EndCredits                               $0A20
+        // Matching any of the three keeps the record honest if the order ever changes, and the
+        // earliest match is the solar system, because that is when it starts.
+        val endingCutscene = cutsceneId in 0..2 && cutsceneLength in ENDING_CUTSCENE_LENGTHS
+        val wonZeromus = sawFinalBattle && endingCutscene
         if (!wonZeromus && !objectivesDone) {
             if (sawFinalBattle) {
-                val probe = "battle=0x%04X active=%s cutscene=%d partyAlive=%s igt=%s".format(
-                    battle, battleActive, cutsceneId, partyAlive(wram),
-                    com.freeenterprise.ff4.Ff4RaceClock.format(igt),
-                )
+                val probe = "battle=0x%04X active=%s cutscene=%d len=0x%04X partyAlive=%s igt=%s"
+                    .format(battle, battleActive, cutsceneId, cutsceneLength, partyAlive(wram),
+                        com.freeenterprise.ff4.Ff4RaceClock.format(igt))
                 if (probe != lastFinishProbe) {
                     lastFinishProbe = probe
                     AppLog.event("finish", "waiting: $probe")
@@ -715,7 +721,8 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
                 "fta=${com.freeenterprise.ff4.Ff4RaceClock.formatMs(raceClock.fastElapsedMs(android.os.SystemClock.elapsedRealtime()))} " +
                 "rta=${com.freeenterprise.ff4.Ff4RaceClock.formatMs(raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()))} " +
                 "via=${if (objectivesDone) "objectives" else "credits"} " +
-                    "cutscene=$cutsceneId resets=${raceClock.restarts}",
+                    "cutscene=$cutsceneId len=0x%04X resets=${raceClock.restarts}"
+                        .format(cutsceneLength),
         )
         recordFinish(igt)
     }
@@ -729,6 +736,12 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
      * session. See [com.freeenterprise.ff4.Ff4IgtSanity] for the rule and the real failure it
      * was written for.
      */
+    /**
+     * The ending's three cutscene lengths, from `cutscene/cutscene.asm` in the game's own
+     * disassembly: SolarSystem1 `$13E0`, SolarSystem2 `$0A80`, EndCredits `$0A20`.
+     */
+    private val ENDING_CUTSCENE_LENGTHS = setOf(0x13E0, 0x0A80, 0x0A20)
+
     private fun igtLooksReal(igt: Long): Boolean {
         val realSeconds = raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()) / 1000
         // Real time is context, never a bound: RTA restarts with "Reset clock", freezes while
@@ -798,6 +811,12 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         // battle, which is how two completed runs went unrecorded.
         session.readMemory(REGION_WRAM, 0x0000, 0x100) { sceneBytes ->
             cutsceneId = sceneBytes?.getOrNull(0x64)?.toInt() ?: -1
+            // cutscene.asm stores each cutscene's length at f:$00006a (16-bit). The three
+            // ending cutscenes carry distinct lengths, which is what tells them apart: the
+            // id alone cannot, because SolarSystem1 uses 0 and 0 is also the idle value.
+            cutsceneLength = sceneBytes?.let {
+                (it.getOrNull(0x6A)?.toInt() ?: 0) or ((it.getOrNull(0x6B)?.toInt() ?: 0) shl 8)
+            } ?: 0
         }
         session.readMemory(REGION_WRAM, 0x1000, 0x900) { data ->
             val wram = data ?: ByteArray(0)
