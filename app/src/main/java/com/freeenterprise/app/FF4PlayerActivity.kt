@@ -646,6 +646,10 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     /** Zeromus's battle id: 0x01B7, low byte then high, read by the game at $1800. */
     private var sawFinalBattle = false
     private var finishRecorded = false
+    /** `$7EF47E` != 0: the flag the game's battle loop tests. Assumed true until read. */
+    private var battleActive = true
+    /** Last diagnostic line written, so a fight in progress does not fill the log. */
+    private var lastFinishProbe: String? = null
 
     /**
      * A run is finished when the final battle has been won, or when an objective seed's
@@ -653,7 +657,19 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
      * Zeromus. The IGT at that moment is stored on the seed, and only a faster time replaces
      * it, so a second completion cannot make a record worse.
      */
-    private fun checkForFinish(wram: ByteArray, igt: Long) {
+    /**
+     * Party HP: the character records start at `$1000`, `$1007` is current HP (the engine's
+     * own `lda $1007,x / beq ThisOneIsDead` and its 9999 cap), and slots are 0x40 apart. A
+     * wipe leaves every slot at zero, which is how a loss is told from a win.
+     */
+    private fun partyAlive(wram: ByteArray): Boolean =
+        (0 until 5).any { slot ->
+            val at = 0x007 + slot * 0x40
+            at + 1 < wram.size &&
+                (((wram[at].toInt() and 0xFF) or ((wram[at + 1].toInt() and 0xFF) shl 8)) > 0)
+        }
+
+    private fun checkForFinish(wram: ByteArray, igt: Long, battleActive: Boolean) {
         if (finishRecorded) return
         // Nothing is a finish until the game's own clock is real. Before it runs, WRAM holds
         // whatever boot or a text buffer left there, and both signals below read garbage from
@@ -666,8 +682,25 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         } == true
 
         if (finalBattleNow) sawFinalBattle = true
-        val wonZeromus = sawFinalBattle && battle == 0
-        if (!wonZeromus && !objectivesDone) return
+        // The battle id is not cleared when a battle ends - the game leaves it at the last
+        // fight's value - so "id back to 0" never happened and two honest wins went
+        // unrecorded. What does change is the battle-active flag, and a win leaves the party
+        // standing where a wipe does not.
+        val battleOver = !battleActive || battle != 0x01B7
+        val wonZeromus = sawFinalBattle && battleOver && partyAlive(wram)
+        if (!wonZeromus && !objectivesDone) {
+            if (sawFinalBattle) {
+                val probe = "battle=0x%04X active=%s partyAlive=%s igt=%s".format(
+                    battle, battleActive, partyAlive(wram),
+                    com.freeenterprise.ff4.Ff4RaceClock.format(igt),
+                )
+                if (probe != lastFinishProbe) {
+                    lastFinishProbe = probe
+                    AppLog.event("finish", "waiting: $probe")
+                }
+            }
+            return
+        }
 
         finishRecorded = true
         AppLog.event(
@@ -734,9 +767,9 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         val fta = com.freeenterprise.ff4.Ff4RaceClock.formatMs(ftaMs)
         // Order is deliberate: game time, then the fast-forward-adjusted total, then real
         // time last - the number that decides a race sits at the bottom, nearest the picture.
-        return "IGT  " + igt + "\n" +
-            "FTA  " + fta + "\n" +
-            "RTA  " + rta
+        return "IGT " + igt + "\n" +
+            "FTA " + fta + "\n" +
+            "RTA " + rta
     }
 
     /** 1 Hz: read the ROM's clock, then repaint both lines. */
@@ -746,6 +779,11 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         if (!raceClock.hasStarted) raceClock.begin(mono, 0L)   // first frame of this attempt
         // $1000-$18FF: game clock ($16A3), objective progress ($1520), reward-slot bits
         // ($1510) and the current battle id ($1800). One read a second covers the lot.
+        // A second, tiny read: $7EF47E is what the game's own battle loop tests before it
+        // advances the clock, so it is non-zero while a battle is running.
+        session.readMemory(REGION_WRAM, 0xF400, 0x100) { flagBytes ->
+            battleActive = (flagBytes?.getOrNull(0x7E)?.toInt() ?: 0) != 0
+        }
         session.readMemory(REGION_WRAM, 0x1000, 0x900) { data ->
             val wram = data ?: ByteArray(0)
             if (wram.size > 0x8FF) {
@@ -758,7 +796,7 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
                     secondsHigh2 = wram[0x6A6].toInt(),
                 )
                 raceClock.observeIgt(igt)
-                checkForFinish(wram, igt)
+                checkForFinish(wram, igt, battleActive)
             }
             runOnUiThread {
                 val now = android.os.SystemClock.elapsedRealtime()

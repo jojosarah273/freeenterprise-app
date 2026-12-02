@@ -1,4 +1,4 @@
-# Free Enterprise for Android — 0.2.1 beta
+# Free Enterprise for Android — 0.2.2 beta
 
 The randomizer, the game and a tracker, all on your phone — **offline**.
 
@@ -7,13 +7,13 @@ order, and the Pass opens the road to Zeromus whenever you're ready. This app pu
 in your pocket. You bring your own Final Fantasy II (US) ROM; nothing is downloaded, uploaded or
 tracked.
 
-**This is 0.2.1-beta**, the first release meant for everyone. If something misbehaves, the log
+**This is 0.2.2-beta**, the first release meant for everyone. If something misbehaves, the log
 explains what it saw: **Settings → Share diagnostics log**.
 
-*Fixed in this build:* a finished seed sometimes refused to record its time, because the app
-judged it against how long you had actually been playing — and those two numbers drift apart when
-you reset the clock, close the app, or come back to an old save. A finish is now recorded on the
-game's own time alone. If it is ever missed again, the in-game menu has **Record finish**.
+*Fixed in this build:* finishing a seed now records its time. The app was waiting for the battle
+to report itself over in a way the game never does, and then it second-guessed the time it was
+given. It now knows a battle has ended, and that you won it rather than lost it. If a finish is
+ever missed again, the in-game menu has **Record finish**.
 
 ## Make a seed
 

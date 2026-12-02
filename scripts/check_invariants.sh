@@ -364,6 +364,10 @@ has "$J/FF4PlayerActivity.kt" 'Ff4Objectives.fromRom' \
 has "$J/FF4PlayerActivity.kt" 'withProgress' "objective progress comes from WRAM"
 has "$J/FF4PlayerActivity.kt" 'PAGE_OBJECTIVES' "the tracker has an objectives page"
 has "$J/FF4PlayerActivity.kt" 'checkForFinish' "a finished run is detected"
+has "$J/FF4PlayerActivity.kt" 'partyAlive' \
+    "a win is told from a wipe by the party's HP"
+has "$J/FF4PlayerActivity.kt" '0xF400, 0x100' \
+    "the battle-active flag is read alongside the clock"
 has "$J/FF4PlayerActivity.kt" 'RECORD_FINISH' \
     "a missed finish can be recorded by hand"
 has core/src/main/kotlin/com/freeenterprise/ff4/Ff4IgtSanity.kt 'igtSeconds in 1..MAX_SECONDS' \
@@ -419,15 +423,15 @@ has "$J/FF4PlayerActivity.kt" 'Gravity.TOP or android.view.Gravity.START' \
     "it sits in the top-left corner"
 has "$J/FF4PlayerActivity.kt" 'FF4Theme.textSmallPx' \
     "in small FF4 text"
-has "$J/FF4PlayerActivity.kt" 'IGT  ' "and shows IGT"
-has "$J/FF4PlayerActivity.kt" 'RTA  ' "and RTA"
-has "$J/FF4PlayerActivity.kt" 'FTA  ' "and FTA under them"
+has "$J/FF4PlayerActivity.kt" '"IGT " + igt' "and shows IGT, one space after the label"
+has "$J/FF4PlayerActivity.kt" '"FTA " + fta' "and FTA"
+has "$J/FF4PlayerActivity.kt" '"RTA " + rta' "and RTA under them"
 # The order is a user decision: IGT, then FTA, then RTA.
 python3 - <<'PY' || bad "the clocks read IGT, FTA, RTA top to bottom"
 import re, sys
 src = open("app/src/main/java/com/freeenterprise/app/FF4PlayerActivity.kt").read()
 m = re.search(r'return "IGT  " \+ igt \+.*?return', src, re.S)
-order = re.findall(r'"(IGT|FTA|RTA)  "', src[src.index('return "IGT  "'): src.index('return "IGT  "') + 400])
+order = re.findall(r'"(IGT|FTA|RTA) "', src[src.index('return "IGT "'): src.index('return "IGT "') + 400])
 sys.exit(0 if order[:3] == ['IGT', 'FTA', 'RTA'] else 1)
 PY
 ok "the clocks read IGT, FTA, RTA top to bottom"
