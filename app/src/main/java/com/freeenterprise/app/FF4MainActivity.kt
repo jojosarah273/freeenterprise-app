@@ -297,7 +297,7 @@ class FF4MainActivity : FF4MenuActivity() {
                 setHint("A  Select      B  Back")
                 submitMenu("update", listOf(
                     FF4Menu.Item("Download & install v${release.version}", "in place"),
-                    FF4Menu.Item("Open release page", "what's new"),
+                    FF4Menu.Item("What's new", "v${release.version}"),
                     FF4Menu.Item("Check again"),
                     FF4Menu.Item("Back"),
                 )) { i ->
@@ -385,6 +385,29 @@ class FF4MainActivity : FF4MenuActivity() {
                 submitMenu("update", listOf(FF4Menu.Item("Back to menu"))) { showMainMenu() }
             }
         }.start()
+    }
+
+    /**
+     * Release notes, in the menu rather than a browser.
+     *
+     * The notes are rows: the menu already scrolls and keeps the cursor where it was, so a
+     * long change list reads on a controller without a web view, and nothing needs data.
+     */
+    private fun showReleaseNotes(release: ReleaseInfo) {
+        val lines = com.freeenterprise.ff4.Ff4ReleaseNotes.lines(release.notes)
+        if (lines.isEmpty()) {
+            setStatus("v${release.version} has no written notes.", FF4Theme.YELLOW)
+            submitMenu("notes", listOf(FF4Menu.Item("Back"))) { checkForUpdates() }
+            return
+        }
+        setStatus("What's new in v${release.version}", FF4Theme.WHITE)
+        setHint("A  Select      B  Back")
+        val rows = lines.map { FF4Menu.Item(it, "") } + FF4Menu.Item("Back", "to the update")
+        submitMenu("notes", rows) { i ->
+            // Every row is a place to scroll to; selecting one keeps it there, and the last
+            // row leaves the notes.
+            if (i == rows.lastIndex) checkForUpdates() else setHint("A  Select      B  Back")
+        }
     }
 
     private fun downloadAndInstall(release: ReleaseInfo, asset: ReleaseAsset) {

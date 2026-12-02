@@ -23,6 +23,10 @@ has "$J/AppInstaller.kt" 'packageInstaller' "the APK is committed to an installe
 has "$J/AppInstaller.kt" 'canRequestPackageInstalls' "the install permission is checked"
 has "$J/FF4MainActivity.kt" 'pendingUpdate' "a download waiting on permission is remembered"
 has "$J/FF4MainActivity.kt" 'Restart now' "and the player is offered the restart"
+has "$J/FF4MainActivity.kt" 'showReleaseNotes' "release notes are shown in the menu"
+has "$J/FF4MainActivity.kt" 'Ff4ReleaseNotes.lines' "rendered from the release body, not a web page"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4ReleaseNotes.kt 'fun lines' \
+    "the markdown flattener is a tested core function"
 has "$J/AppInstaller.kt" 'installedSignerSha256' "the download must be signed by our key"
 
 echo "Diagnostics a tester can actually send"
