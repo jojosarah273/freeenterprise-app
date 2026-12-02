@@ -187,3 +187,32 @@ there, the script bodies are already in our bundle and only the plumbing to choo
 So the port is not a port. If Zeromus script randomization is wanted, it is a **new engine version**:
 add the four selectors and their plumbing, recompile the spec, bump the engine's version, regenerate
 and re-verify the lock, and ship it as a separate engine that old seeds do not silently inherit.
+
+## If it is ever built, what to call it
+
+**Not 4.6.3 or 4.6.4.** Those are not Scythe's version - they are **existing Gale releases**. The
+wiki says plainly: "Galeswift's fork is currently versioned as 4.6.4, and this page is mostly up to
+date with 4.6.3", and the tracker tables list `4.6.3-gale` as a supported version. Scythe's branch
+*being based on* 4.6.3-era code is probably why the numbers come up on Discord, but a merged engine
+built on Gale's 4.7.0 flag surface wearing a 4.6.x label would be wrong twice over: it would
+misreport its own base, and it would collide with real builds in every version comparison a tracker
+or a seed makes.
+
+### Recommendation
+
+| | Value | Why |
+| --- | --- | --- |
+| Engine **id** | `scythe` | Stored in seed metadata and never renamed; short, stable, lowercase. |
+| Engine **display** | `4.7.0-Scythe` | Mirrors `4.7.0-Gale`: same base version, different fork. 12 characters, inside the app's 13-character engine column and the engine's own 14-character version limit. |
+| Manifest | base `4.7.0-Gale` + `scythe-changes@<commit>` | Provenance where it belongs, not in the name. |
+
+`4.8.0-Scythe` would follow FE's own rule that a new flag family bumps MINOR, and it fits the column
+too - but it invents a number above Gale's releases, which is theirs to spend. `4.7.0-Gale+Scythe`
+overflows the 13-character column and the `+` reads like a build tag.
+
+### The rule behind it
+
+A version number belongs to whoever publishes the engine. Where a fork author publishes their own
+version, we adopt it verbatim - that is why the Golbez engine is `4.6.0-Golbez`, his own numbering.
+Where we do the merging ourselves, the honest label is `<base version>-<whose work>`. If Scythe ever
+rebases `scythe-changes` onto `galeswift-470` and publishes it, we take whatever he calls it.
