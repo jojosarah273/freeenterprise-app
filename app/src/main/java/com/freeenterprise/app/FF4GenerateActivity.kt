@@ -212,9 +212,9 @@ class FF4GenerateActivity : FF4MenuActivity() {
             setStatus("Flags: $raw\n(engine starting…)", FF4Theme.WHITE)
             return
         }
-        if (!firstCheckDone) {
-            setStatus("Loading flags\u2026", FF4Theme.GREY)
-        }
+        // Say what is set straight away: waiting for the engine's answer left the window
+        // showing "none yet" while the rows below already carried the flags.
+        setStatus("Flags: $raw\nChecking\u2026", FF4Theme.WHITE)
         val token = ++syncToken
 
         // Presets and saved flagsets are often written against an older flag spec,
@@ -432,6 +432,12 @@ class FF4GenerateActivity : FF4MenuActivity() {
             setStatus("Add your FF2 (US) base ROM first (main menu).", FF4Theme.PINK)
             return
         }
+        if (currentFlags().isBlank()) {
+            // The screen said "none set" and generated anyway, producing a seed from whatever
+            // the engine defaults to - not what the player believed they were making.
+            setStatus("Choose a preset or set some flags first.", FF4Theme.YELLOW)
+            return
+        }
         if (lastValid == false) {
             setStatus("Fix the logical flag errors before generating.", FF4Theme.PINK)
             return
@@ -592,9 +598,25 @@ class FF4GenerateActivity : FF4MenuActivity() {
         val rows = Ff4Rows.completed()
         submitMenu("genresult", rows.toMenuItems()) { i ->
             when (rows.getOrNull(i)?.action) {
-                Ff4Action.OPEN_SEED_LIBRARY ->
-                    startActivity(Intent(this, FF4PlayActivity::class.java))
-                Ff4Action.GENERATE_AGAIN -> { FlagSession.clear(); showMenu() }
+                Ff4Action.OPEN_SEED_LIBRARY -> {
+                    // Opening the library used to leave this screen underneath it, so Back from
+                    // the library returned here and had to be pressed a second time. Clear back
+                    // to the library that already exists (or start one) and be gone.
+                    FF4Nav.returnTo(FF4Nav.ANCHOR_SEED_LIST)
+                    startActivity(
+                        Intent(this, FF4PlayActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    )
+                    finish()
+                }
+                Ff4Action.GENERATE_AGAIN -> {
+                    // "Again" means the same flags and a new seed, which is what the row says.
+                    // It used to clear the flag session, so the next generate ran on whatever
+                    // the engine defaults to - and with flags now required it would not run at
+                    // all. Keep the flags, clear only the name.
+                    FlagSession.setSeed("")
+                    showMenu()
+                }
                 Ff4Action.BACK -> finish()
                 else -> Unit
             }

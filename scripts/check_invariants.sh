@@ -18,6 +18,17 @@ bad()  { printf '  \033[31mFAIL\033[0m %s\n' "$1"; fails=$((fails+1)); }
 has()    { grep -q -- "$2" "$1" && ok "$3" || bad "$3"; }
 hasnot() { grep -q -- "$2" "$1" && bad "$3" || ok "$3"; }
 
+echo "Menu logic a player can trust"
+has "$J/FF4FlagEditorActivity.kt" 'flagsLoaded' \
+    "the editor cannot publish an empty model before the decode"
+has "$J/FF4GenerateActivity.kt" 'Choose a preset or set some flags first' \
+    "generation refuses a blank flagset"
+has "$J/FF4GenerateActivity.kt" 'Flags: $raw' "the status names the flags straight away"
+has "$J/FF4GenerateActivity.kt" 'FLAG_ACTIVITY_CLEAR_TOP' \
+    "the library replaces the completed screen instead of stacking on it"
+hasnot "$J/FF4GenerateActivity.kt" 'GENERATE_AGAIN -> { FlagSession.clear()' \
+    "Generate Again keeps the flags it is generating with"
+
 echo "Updates install in the app"
 has "$J/AppInstaller.kt" 'packageInstaller' "the APK is committed to an installer session"
 has "$J/AppInstaller.kt" 'canRequestPackageInstalls' "the install permission is checked"

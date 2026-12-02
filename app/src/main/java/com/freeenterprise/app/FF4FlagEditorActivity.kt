@@ -220,7 +220,17 @@ class FF4FlagEditorActivity : FF4Activity() {
      * The engine canonicalises it later and generation canonicalises it again, so the
      * requested form is always valid to hand over - the point is that it is never stale.
      */
+    /**
+     * True once the engine has decoded the incoming flag string into the model.
+     *
+     * Until then the model is empty, and publishing it would overwrite the session with a blank
+     * string - which is how opening the editor and backing out again lost the flags, left the
+     * Generate screen saying "no flags set", and still let a seed be generated from defaults.
+     */
+    private var flagsLoaded = false
+
     private fun publishRequestedFlags() {
+        if (!flagsLoaded) return
         val m = model ?: return
         FlagSession.setFlags(m.rebuildFlagList().joinToString(" "))
     }
