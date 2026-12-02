@@ -106,13 +106,12 @@ the duplicate-Ribbon reward crash (`Kmoon`), which the fork has since adopted.
 
 ---
 
-**Published** as a pre-release (public beta) on `main`, tag `v0.1.27`, versionCode 57.
+**Published** on `main`, tag `v0.1.27`, versionCode 57 — and it is the release to beat:
+`releases/latest` resolves to it, so Obtainium and the app's own "Check for updates" both move
+to it from 0.1.26.
 
 - APK `freeenterprise-app-0.1.27.apk` — sha256 `5112435ec5b0d6893537e1e663a18c052dff789586ca1a46ad8855247ffcf4cc`
-- Signed with the same key as 0.1.26 (cert SHA-256 `ffb5a6e0…`), so in-app updates from 0.1.26
-  will install over it rather than refusing.
-- Published as a pre-release on purpose: `releases/latest` still resolves to v0.1.26, so nobody on
-  the stable channel is moved onto a beta. Testers install from the release page directly.
-
-To promote it once the beta has found no new bugs: edit the release and clear "pre-release", which
-moves `releases/latest` onto it and lets every 0.1.26 install find it through "Check for updates".
+- Signed with the same key as 0.1.26 (cert SHA-256 `ffb5a6e0…`), so it installs **over** an existing
+  install rather than refusing: seeds, saves, saves states, flagsets and settings are kept.
+- The release carries GitHub's own asset digest, which is what the in-app updater verifies before
+  installing.
