@@ -539,6 +539,20 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
                 // reopen, so the row shows on/off
                 Ff4Action.TOGGLE_FAST_FORWARD -> { toggleFastForward(); openPause() }
                 Ff4Action.OPEN_TRACKER -> { closePause(); toggleTracker() }
+                Ff4Action.RECORD_FINISH -> {
+                    val igt = raceClock.igtSeconds
+                    if (!igtLooksReal(igt)) {
+                        toast("No finish to record yet - the game clock has not started.")
+                    } else {
+                        finishRecorded = true
+                        AppLog.event(
+                            "finish",
+                            "manual at igt=${com.freeenterprise.ff4.Ff4RaceClock.format(igt)}",
+                        )
+                        recordFinish(igt)
+                    }
+                    closePause()
+                }
                 Ff4Action.TOGGLE_CLOCK -> {
                     // Show or hide the overlay only; the clock itself keeps running, because
                     // hiding a clock must not stop a race.
@@ -677,10 +691,10 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
      */
     private fun igtLooksReal(igt: Long): Boolean {
         val realSeconds = raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()) / 1000
+        // Real time is context, never a bound: RTA restarts with "Reset clock", freezes while
+        // the app is closed, and a resumed save arrives with its IGT already earned.
         val ok = com.freeenterprise.ff4.Ff4IgtSanity.plausible(
             igtSeconds = igt,
-            realSeconds = realSeconds,
-            rate = raceClock.fastForwardMultiplier,
             clockIsRunning = raceClock.igtIsLive,
         )
         if (!ok) {

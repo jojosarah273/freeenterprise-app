@@ -34,7 +34,7 @@ enum class Ff4Action {
     OPEN_SEED_LIBRARY, GENERATE_AGAIN,
     // In-game menu
     RESUME, SAVE_STATE, LOAD_STATE, TOGGLE_FAST_FORWARD, OPEN_TRACKER, RESET_CORE,
-    TOGGLE_CLOCK, RESET_RACE_CLOCK,
+    TOGGLE_CLOCK, RESET_RACE_CLOCK, RECORD_FINISH,
     EXIT_TO_SESSIONS,
     // Shared by several screens
     BACK,
@@ -155,6 +155,7 @@ object Ff4Rows {
         if (clock) {
             add(Ff4Row("Clock", if (clockVisible) "on" else "off", action = Ff4Action.TOGGLE_CLOCK))
             add(Ff4Row("Reset clock", action = Ff4Action.RESET_RACE_CLOCK))
+            add(Ff4Row("Record finish", "if it was missed", action = Ff4Action.RECORD_FINISH))
         }
         add(Ff4Row("Reset Core", action = Ff4Action.RESET_CORE))
         add(Ff4Row("Exit to sessions", action = Ff4Action.EXIT_TO_SESSIONS))

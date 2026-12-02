@@ -364,6 +364,12 @@ has "$J/FF4PlayerActivity.kt" 'Ff4Objectives.fromRom' \
 has "$J/FF4PlayerActivity.kt" 'withProgress' "objective progress comes from WRAM"
 has "$J/FF4PlayerActivity.kt" 'PAGE_OBJECTIVES' "the tracker has an objectives page"
 has "$J/FF4PlayerActivity.kt" 'checkForFinish' "a finished run is detected"
+has "$J/FF4PlayerActivity.kt" 'RECORD_FINISH' \
+    "a missed finish can be recorded by hand"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4IgtSanity.kt 'igtSeconds in 1..MAX_SECONDS' \
+    "the record rule does not bound IGT by real time"
+hasnot core/src/main/kotlin/com/freeenterprise/ff4/Ff4IgtSanity.kt 'val ceiling' \
+    "no real-time ceiling can reject an honest finish"
 has "$J/FF4PlayerActivity.kt" 'igtLooksReal' \
     "a finish needs a real clock, not the bytes boot left behind"
 has "$J/FF4PlayerActivity.kt" 'Ff4IgtSanity.plausible' \
