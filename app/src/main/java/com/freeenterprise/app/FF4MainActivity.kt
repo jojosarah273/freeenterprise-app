@@ -259,7 +259,7 @@ class FF4MainActivity : FF4MenuActivity() {
             // Engine-first: an engine change installs silently and in place, with
             // no system dialog. Only a genuinely new APK needs the one-tap
             // installer. Users see a single "Update" either way.
-            if (engineNewer && engineAsset != null && engineVersion != null) {
+            if (engineNewer) {
                 setStatus(
                     "Installed   app v$installed  ·  engine ${installedEngine ?: "?"}\n" +
                         "Available   engine $engineVersion" +
@@ -632,7 +632,6 @@ class FF4MainActivity : FF4MenuActivity() {
 
     private fun showSettings() {
         inSettings = true
-        val ff4 = EditorPrefs.uiMode(this) != EditorPrefs.UI_CLASSIC
         val folder = RomLibrary.folder(this)
         val engineMarker = java.io.File(filesDir, "python_ext/.engine_version")
         val engineVer = if (engineMarker.exists()) engineMarker.readText().trim() else "not extracted"

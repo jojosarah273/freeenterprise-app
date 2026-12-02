@@ -140,7 +140,7 @@ TITLE (optional splash, FF4 title style)
        ├─ FLAG EDITOR  section panes → control windows (all 12 sections)
        ├─ SEEDS      list window → per-seed action windows
        ├─ ROM        base ROM status / (re)import
-       └─ SETTINGS   theme, font size, controller, classic-UI toggle
+       └─ SETTINGS   colours & size, share diagnostics log
   status window (top): app version · engine state · ROM state   ← replaces the
                        badly-formatted "*** ready base rom loaded" bar
   hint window (bottom): "A Select   B Back   X Context   Start Menu"
@@ -164,13 +164,15 @@ New package `com.freeenterprise.app.ff4ui`:
 | `FF4Menu.kt` | focusable list of rows with blinking cursor + selection callbacks |
 | `FF4Activity.kt` | base activity: landscape, logical-canvas scaling, dark bg |
 | `GamepadRouter.kt` | key/gamepad event → semantic actions, focus graph |
-| `FF4UiPrefs` | ui_mode (ff4/classic), controller prefs, appearance |
+| `FF4UiPrefs` | controller prefs, appearance |
 
 **Migration strategy (critical):**
 1. Keep every existing activity and its logic untouched.
 2. Add FF4-themed screens *next to* them, entering through a new main menu.
-3. A setting (`ui_mode`, default **ff4**, fallback **classic**) routes at
-   launch; the classic UI stays reachable in Settings — so a regression can
+3. ~~A setting (`ui_mode`, default **ff4**, fallback **classic**) routes at
+   launch~~ — **removed in 0.2.x**: the classic screen set and the switch that
+   chose it are gone, so there is one UI. This is kept as history, since it was
+   once a regression canary; a regression can still
    never lock anyone out of a working tool.
 4. Each step is a version bump and produces a green APK. Current v0.4.0 is the
    frozen fallback.
@@ -499,3 +501,16 @@ exist, and the handoff must be called from `onCreate`.
 The lesson repeated from earlier in the project: bulk deletions by pattern silently remove
 neighbouring code. The diff against a known-good build is now part of the check for any file
 touched this way.
+
+## 12. The classic UI was removed (0.2.x)
+
+The app used to ship two interfaces: the FF4 menu shell and a "classic" screen set, chosen by
+`Settings → Interface`. That switch was removed with the 0.2 release because the app is meant to
+read like the game, which left a dead end - an install that had picked classic would have kept
+booting into a UI it could no longer leave.
+
+So the classic screens were deleted rather than left unreachable: `MainActivity`,
+`LibraryActivity`, `FlagEditorActivity`, `SeedFlow`, `Screens`, their four layouts, their manifest
+entries, and the `ui_mode` preference. `RouterActivity` now simply opens the FF4 shell. About
+1,500 lines of untested parallel UI went with them, along with every `ProgressDialog` deprecation
+warning in the build.

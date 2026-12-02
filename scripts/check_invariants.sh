@@ -294,8 +294,6 @@ has "$J/SeedEngine.kt" 'context.assets.list(it.assetDir) != null' \
 # failed") under "Starting engine..." forever.
 has "$J/FF4FlagEditorActivity.kt" 'hintText.text = "Starting engine…"
         engine' "the placeholder is set before the extraction callback"
-has "$J/FlagEditorActivity.kt" 'romStatus.text = "v${BuildConfig.VERSION_NAME} · Starting engine… " + baseRomStatus()
-        engine' "classic editor: placeholder before callback too"
 has desktop/src/main/kotlin/com/freeenterprise/desktop/Main.kt 'includeEngine = false' \
     "desktop omits the row until it has engines of its own"
 hasnot desktop/src/main/kotlin/com/freeenterprise/desktop/Main.kt 'FE_SCRIPT' \

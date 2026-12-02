@@ -10,7 +10,6 @@ object EditorPrefs {
     private const val KEY_TEXT = "text_color"       // Int
     private const val KEY_ACCENT = "accent_color"   // Int
     private const val KEY_FONT = "font_scale"       // Float
-    private const val KEY_UI_MODE = "ui_mode"       // "ff4" | "classic"
     private const val KEY_ONSCREEN = "onscreen_controls"
     private const val KEY_PAD_SIZE = "onscreen_size"      // small | normal | large
     private const val KEY_PAD_ALPHA = "onscreen_alpha"   // dim | medium | bright
@@ -19,8 +18,11 @@ object EditorPrefs {
     private const val KEY_PAD_SWAP = "onscreen_swap"    // left-handed layout
     private const val KEY_ENGINE = "engine_id"          // gale | golbez
 
+    /**
+     * Kept only so an old install's stored value is ignored rather than misread. There is one
+     * UI now; the classic screen set was removed with the switch that chose it.
+     */
     const val UI_FF4 = "ff4"
-    const val UI_CLASSIC = "classic"
 
     const val THEME_LIGHT = 0
     const val THEME_DARK = 1
@@ -129,12 +131,8 @@ object EditorPrefs {
         prefs(context).edit().putBoolean(KEY_ONSCREEN, on).apply()
     }
 
-    fun uiMode(context: Context): String =
-        prefs(context).getString(KEY_UI_MODE, UI_FF4) ?: UI_FF4
 
-    fun setUiMode(context: Context, mode: String) {
-        prefs(context).edit().putString(KEY_UI_MODE, mode).apply()
-    }
+
 
     fun background(context: Context): Int =
         if (isDark(context)) 0xFF101418.toInt() else 0xFFF7F4EE.toInt()

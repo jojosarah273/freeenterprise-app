@@ -140,5 +140,5 @@ Sideload the attached APK. Your seeds, saves and save states live in
 - [x] Artwork licensing settled — cursor sprite MIT, font CC0 (`THIRD_PARTY_NOTICES.md`)
 - [x] Project licence in place — MIT (`LICENSE`)
 - [x] No ROM, no `.env`, no credentials in the tree
-- [ ] On-device pass over the release APK (Regenerate, classic UI, tracker, playback)
+- [ ] On-device pass over the release APK (Regenerate, tracker, clocks, playback)
 - [ ] `README.md` screenshots, if wanted

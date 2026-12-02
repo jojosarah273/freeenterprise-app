@@ -1,4 +1,4 @@
-# Free Enterprise for Android — 0.2.7 beta
+# Free Enterprise for Android — 0.2.8 beta
 
 The randomizer, the game and a tracker, all on your phone — **offline**.
 
@@ -7,7 +7,7 @@ order, and the Pass opens the road to Zeromus whenever you're ready. This app pu
 in your pocket. You bring your own Final Fantasy II (US) ROM; nothing is downloaded, uploaded or
 tracked.
 
-**This is 0.2.7-beta**, the first release meant for everyone. If something misbehaves, the log
+**This is 0.2.8-beta**, the first release meant for everyone. If something misbehaves, the log
 explains what it saw: **Settings → Share diagnostics log**.
 
 *Fixed in this build:* the finish time is now your real play time. The ending begins by clearing
