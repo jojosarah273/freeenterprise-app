@@ -648,6 +648,8 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     private var finishRecorded = false
     /** `$7EF47E` != 0: the flag the game's battle loop tests. Assumed true until read. */
     private var battleActive = true
+    /** `$7E0064`: the cutscene id. 0/1/2 are the ending's three cutscenes. -1 until read. */
+    private var cutsceneId = -1
     /** Last diagnostic line written, so a fight in progress does not fill the log. */
     private var lastFinishProbe: String? = null
 
@@ -669,7 +671,7 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
                 (((wram[at].toInt() and 0xFF) or ((wram[at + 1].toInt() and 0xFF) shl 8)) > 0)
         }
 
-    private fun checkForFinish(wram: ByteArray, igt: Long, battleActive: Boolean) {
+    private fun checkForFinish(wram: ByteArray, igt: Long) {
         if (finishRecorded) return
         // Nothing is a finish until the game's own clock is real. Before it runs, WRAM holds
         // whatever boot or a text buffer left there, and both signals below read garbage from
@@ -687,11 +689,15 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         // unrecorded. What does change is the battle-active flag, and a win leaves the party
         // standing where a wipe does not.
         val battleOver = !battleActive || battle != 0x01B7
-        val wonZeromus = sawFinalBattle && battleOver && partyAlive(wram)
+        // The ending is a cutscene, and this is its id: 0 = SolarSystem1, 1 = SolarSystem2,
+        // 2 = EndCredits. Only the ending plays them, so after the final battle this is the
+        // credits starting, not a guess about the battle's aftermath.
+        val endingStarted = cutsceneId in 0..2
+        val wonZeromus = sawFinalBattle && battleOver && endingStarted
         if (!wonZeromus && !objectivesDone) {
             if (sawFinalBattle) {
-                val probe = "battle=0x%04X active=%s partyAlive=%s igt=%s".format(
-                    battle, battleActive, partyAlive(wram),
+                val probe = "battle=0x%04X active=%s cutscene=%d partyAlive=%s igt=%s".format(
+                    battle, battleActive, cutsceneId, partyAlive(wram),
                     com.freeenterprise.ff4.Ff4RaceClock.format(igt),
                 )
                 if (probe != lastFinishProbe) {
@@ -708,7 +714,8 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
             "igt=${com.freeenterprise.ff4.Ff4RaceClock.format(igt)} " +
                 "fta=${com.freeenterprise.ff4.Ff4RaceClock.formatMs(raceClock.fastElapsedMs(android.os.SystemClock.elapsedRealtime()))} " +
                 "rta=${com.freeenterprise.ff4.Ff4RaceClock.formatMs(raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()))} " +
-                "via=${if (objectivesDone) "objectives" else "zeromus"} resets=${raceClock.restarts}",
+                "via=${if (objectivesDone) "objectives" else "credits"} " +
+                    "cutscene=$cutsceneId resets=${raceClock.restarts}",
         )
         recordFinish(igt)
     }
@@ -779,10 +786,18 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         if (!raceClock.hasStarted) raceClock.begin(mono, 0L)   // first frame of this attempt
         // $1000-$18FF: game clock ($16A3), objective progress ($1520), reward-slot bits
         // ($1510) and the current battle id ($1800). One read a second covers the lot.
-        // A second, tiny read: $7EF47E is what the game's own battle loop tests before it
-        // advances the clock, so it is non-zero while a battle is running.
+        // Two small reads alongside the clock.
+        // $7EF47E is what the game's own battle loop tests before it advances the clock, so it
+        // is non-zero while a battle is running.
         session.readMemory(REGION_WRAM, 0xF400, 0x100) { flagBytes ->
             battleActive = (flagBytes?.getOrNull(0x7E)?.toInt() ?: 0) != 0
+        }
+        // $7E0064 is the cutscene id, and the ending writes it: SolarSystem1 stores 0,
+        // SolarSystem2 stores 1, and EndCredits stores 2 (`sta f:$000064` in cutscene.asm).
+        // Watching the thing that actually starts the credits beats inferring it from the
+        // battle, which is how two completed runs went unrecorded.
+        session.readMemory(REGION_WRAM, 0x0000, 0x100) { sceneBytes ->
+            cutsceneId = sceneBytes?.getOrNull(0x64)?.toInt() ?: -1
         }
         session.readMemory(REGION_WRAM, 0x1000, 0x900) { data ->
             val wram = data ?: ByteArray(0)
@@ -796,7 +811,7 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
                     secondsHigh2 = wram[0x6A6].toInt(),
                 )
                 raceClock.observeIgt(igt)
-                checkForFinish(wram, igt, battleActive)
+                checkForFinish(wram, igt)
             }
             runOnUiThread {
                 val now = android.os.SystemClock.elapsedRealtime()

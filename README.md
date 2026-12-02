@@ -19,7 +19,7 @@ telemetry of any kind.
 <!-- BEGIN GENERATED -->
 ## This build
 
-- **Version** `0.2.2-beta` (versionCode `60`) — Android
+- **Version** `0.2.3-beta` (versionCode `61`) — Android
 - **Tests** 148 unit tests across `:core` and `:desktop`, plus the invariant
   suite that guards behaviours this project has broken before (`scripts/check_invariants.sh`)
 

@@ -364,6 +364,10 @@ has "$J/FF4PlayerActivity.kt" 'Ff4Objectives.fromRom' \
 has "$J/FF4PlayerActivity.kt" 'withProgress' "objective progress comes from WRAM"
 has "$J/FF4PlayerActivity.kt" 'PAGE_OBJECTIVES' "the tracker has an objectives page"
 has "$J/FF4PlayerActivity.kt" 'checkForFinish' "a finished run is detected"
+has "$J/FF4PlayerActivity.kt" 'cutsceneId in 0..2' \
+    "the credits cutscene is the finish signal, not a guess about the battle"
+has "$J/FF4PlayerActivity.kt" 'REGION_WRAM, 0x0000, 0x100' \
+    "read from \$7E0064, where the ending stores its cutscene id"
 has "$J/FF4PlayerActivity.kt" 'partyAlive' \
     "a win is told from a wipe by the party's HP"
 has "$J/FF4PlayerActivity.kt" '0xF400, 0x100' \
