@@ -1,4 +1,4 @@
-# Community release checklist — 0.1.27 (Android)
+# Community release checklist — 0.2 beta (Android)
 
 Written for the first public release of the objective-aware tracker, and as the audit trail for it.
 Tick items as they are done; anything unticked is a known gap, not an oversight.
@@ -16,7 +16,7 @@ Tick items as they are done; anything unticked is a known gap, not an oversight.
 | Engine labels | `4.7.0-Gale` and `4.6.0-Golbez`, consistent; verified in the dex |
 | Golbez lock verification | 22/22 manifest regions, checked from the engine extracted out of the APK |
 | Key-length fix present in bundle | verified in the shipped APK |
-| Version | `0.1.27` / versionCode `57` (dev builds override both) |
+| Version | `0.2-beta` / versionCode `58` (dev builds override both) |
 | No ROM in the app | verified — the user supplies their own FF2 (US) dump |
 | Licences | MIT (code, icon, cursor), CC0 (font), Snes9x and SDL2 notices retained |
 
@@ -43,11 +43,11 @@ What to ask for in a report: the log, the seed, the engine, and what they expect
 1. `git checkout main && git merge --no-ff dev`
 2. `./scripts/selftest.sh`
 3. `./gradlew :app:assembleRelease` — signed with `~/keystores/freeenterprise-release.jks`
-4. `aapt dump badging` the APK: `versionCode 57`, `versionName 0.1.27`, **not** debuggable
+4. `aapt dump badging` the APK: `versionCode 58`, `versionName 0.2-beta`, **not** debuggable
 5. Install over 0.1.26 on a device and confirm: an existing seed still plays, the library keeps its
    rows, and the tracker shows objectives for an objective seed
-6. Tag `v0.1.27`, publish the APK plus `RELEASE_NOTES_0.1.27.md`
-7. Confirm the in-app "Check for updates" finds the new release from 0.1.26
+6. Tag `v0.2-beta`, publish the APK plus `RELEASE_NOTES_0.2-beta.md`
+7. Confirm the in-app "Check for updates" finds it from any 0.1.x install
 
 ## Known gaps, stated plainly
 
@@ -76,3 +76,15 @@ We would like to support 5.0 seeds properly: generating them offline, and tracki
 and victory indicator. Anything — a branch, a zip, a description of the intended public path — is
 enough to start. This app is MIT, ships no game data, and would carry the same provenance notes it
 carries for 4.7.0-Gale and the Golbez fork.
+
+## What was published, and what was removed
+
+`v0.2-beta` is the **official first release**. Every earlier GitHub release (v0.1.0 through
+v0.1.27, plus the dev snapshot) and its tag was deleted, so the project presents one version to a
+newcomer instead of a changelog they never saw. The git history is untouched — the old commits and
+the audit trail in `GOLBEZ_STATUS.md`, `TRACKER_OBJECTIVES.md` and `RACE_CLOCK_THEORY.md` are all
+still there.
+
+Anyone still on a 0.1.x install is moved forward, not stranded: `0.2-beta` compares newer than
+`0.1.27`, the signature is the same key, so "Check for updates" installs over it and keeps seeds,
+saves, flagsets and settings.
