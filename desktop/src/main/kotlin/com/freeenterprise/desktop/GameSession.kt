@@ -193,10 +193,99 @@ class GameSession(
     }
 
     /** Load an emulator state; the core refuses a state from another core version. */
-    fun loadState(file: File): Boolean =
-        file.isFile && EmulatorBridge.nativeLoadState(file.absolutePath)
+    /**
+     * Loads a savestate, including one written by RetroArch.
+     *
+     * RetroArch does not store a core's state raw. A state is a "#RZIP" container:
+     * a 24-byte header followed by SEVERAL zlib streams (7 in the states here), and
+     * the inflated data is RA's own "RASTATE" record with tag/size blocks - "MEM "
+     * holds the actual core payload (snes9x's, starting "#!s9xsnp"), plus "SRAM" and
+     * "END ". Feeding any of that to retro_unserialize is rejected in silence, which
+     * is why "Load State" appeared to do nothing at all for a state copied from
+     * RetroArch.
+     */
+    fun loadState(file: File): Boolean {
+        if (!file.isFile) return false
+        val bytes = file.readBytes()
+        val raw = try {
+            if (bytes.size > 24 && bytes.copyOfRange(0, 5).contentEquals("#RZIP".toByteArray())) {
+                extractCoreState(inflateAll(bytes)) ?: run {
+                    System.err.println("not a recognised RetroArch state: ${file.name}")
+                    return false
+                }
+            } else {
+                bytes
+            }
+        } catch (t: Throwable) {
+            System.err.println("could not read the state: ${t.message}")
+            return false
+        }
+        val temp = File(file.parentFile, file.name + ".raw")
+        return try {
+            temp.writeBytes(raw)
+            EmulatorBridge.nativeLoadState(temp.absolutePath)
+        } finally {
+            temp.delete()
+        }
+    }
 
+    /** Everything in a #RZIP file: header, then one zlib stream per chunk. */
+    private fun inflateAll(bytes: ByteArray): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        var pos = indexOfZlib(bytes)
+        while (pos != -1) {
+            val inflater = java.util.zip.Inflater()
+            inflater.setInput(bytes, pos, bytes.size - pos)
+            val buffer = ByteArray(64 * 1024)
+            var read = 0
+            try {
+                while (!inflater.finished()) {
+                    val n = inflater.inflate(buffer)
+                    if (n == 0) break
+                    out.write(buffer, 0, n)
+                }
+                read = inflater.bytesRead.toInt()      // before end()
+            } catch (t: Throwable) {
+                break
+            } finally {
+                inflater.end()
+            }
+            if (read <= 0) break
+            pos = indexOfZlib(bytes, pos + read)
+        }
+        return out.toByteArray()
+    }
 
+    private fun indexOfZlib(bytes: ByteArray, from: Int = 0): Int {
+        var i = from
+        while (i + 1 < bytes.size) {
+            val a = bytes[i].toInt() and 0xFF
+            val b = bytes[i + 1].toInt() and 0xFF
+            if (a == 0x78 && (b == 0x01 || b == 0x9C || b == 0xDA)) return i
+            i++
+        }
+        return -1
+    }
+
+    /** Pulls the "MEM " block out of RA's RASTATE record; null if this is not one. */
+    private fun extractCoreState(state: ByteArray): ByteArray? {
+        val magic = "RASTATE".toByteArray()
+        if (state.size < 16 || !state.copyOfRange(0, magic.size).contentEquals(magic)) return null
+        var p = magic.size + 1            // magic + version byte
+        while (p + 8 <= state.size) {
+            val tag = String(state, p, 4, Charsets.US_ASCII)
+            val size = (state[p + 4].toInt() and 0xFF) or
+                ((state[p + 5].toInt() and 0xFF) shl 8) or
+                ((state[p + 6].toInt() and 0xFF) shl 16) or
+                ((state[p + 7].toInt() and 0xFF) shl 24)
+            val body = p + 8
+            if (size < 0 || body + size > state.size) return null
+            if (tag == "MEM ") return state.copyOfRange(body, body + size)
+            if (tag.startsWith("END")) break
+            p = body + size
+        }
+        return null
+    }
 
     /** The picture at native resolution, RGB. */
     fun image(): BufferedImage = frame

@@ -49,8 +49,19 @@ class FF4MainActivity : FF4MenuActivity() {
         progressOverlay = null
     }
 
+    /** An APK downloaded and waiting only for Android's install permission. */
+    private var pendingUpdate: java.io.File? = null
+
     override fun onResume() {
         super.onResume()
+        // Coming back from granting "install unknown apps": finish the install the player
+        // already asked for instead of making them find the button again.
+        val waiting = pendingUpdate
+        if (waiting != null && waiting.exists() && AppInstaller.canInstall(this)) {
+            pendingUpdate = null
+            beginInstall(waiting)
+            return
+        }
         refresh()
     }
 
@@ -141,6 +152,11 @@ class FF4MainActivity : FF4MenuActivity() {
 
     private fun showMainMenu() {
         inSettings = false
+        // A fresh seed always starts on the default engine; choosing another one has to
+        // be a deliberate act on the Generate screen, and leaving that flow (back to
+        // this menu) puts it back. Golbez seeds stay reproducible because their own
+        // metadata carries the engine.
+        Engines.resetToDefault(this)
         val noticeText = notice
         notice = null
         val seedCount = RomLibrary.listRoms(this).size
@@ -220,7 +236,7 @@ class FF4MainActivity : FF4MenuActivity() {
             setHint(networkDiagnosis())
             submitMenu("update", listOf(
                 FF4Menu.Item("Try again"),
-                FF4Menu.Item("Open release page", "in a browser"),
+                FF4Menu.Item("Open release page", "fallback"),
                 FF4Menu.Item("Back"),
             )) { i ->
                 when (i) {
@@ -281,7 +297,7 @@ class FF4MainActivity : FF4MenuActivity() {
                 setHint("A  Select      B  Back")
                 submitMenu("update", listOf(
                     FF4Menu.Item("Download & install v${release.version}", "in place"),
-                    FF4Menu.Item("Open release page", "what's new"),
+                    FF4Menu.Item("What's new", "v${release.version}"),
                     FF4Menu.Item("Check again"),
                     FF4Menu.Item("Back"),
                 )) { i ->
@@ -371,6 +387,29 @@ class FF4MainActivity : FF4MenuActivity() {
         }.start()
     }
 
+    /**
+     * Release notes, in the menu rather than a browser.
+     *
+     * The notes are rows: the menu already scrolls and keeps the cursor where it was, so a
+     * long change list reads on a controller without a web view, and nothing needs data.
+     */
+    private fun showReleaseNotes(release: ReleaseInfo) {
+        val lines = com.freeenterprise.ff4.Ff4ReleaseNotes.lines(release.notes)
+        if (lines.isEmpty()) {
+            setStatus("v${release.version} has no written notes.", FF4Theme.YELLOW)
+            submitMenu("notes", listOf(FF4Menu.Item("Back"))) { checkForUpdates() }
+            return
+        }
+        setStatus("What's new in v${release.version}", FF4Theme.WHITE)
+        setHint("A  Select      B  Back")
+        val rows = lines.map { FF4Menu.Item(it, "") } + FF4Menu.Item("Back", "to the update")
+        submitMenu("notes", rows) { i ->
+            // Every row is a place to scroll to; selecting one keeps it there, and the last
+            // row leaves the notes.
+            if (i == rows.lastIndex) checkForUpdates() else setHint("A  Select      B  Back")
+        }
+    }
+
     private fun downloadAndInstall(release: ReleaseInfo, asset: ReleaseAsset) {
         if (busy) return
         busy = true
@@ -434,6 +473,8 @@ class FF4MainActivity : FF4MenuActivity() {
 
     private fun beginInstall(apkFile: java.io.File) {
         if (!AppInstaller.canInstall(this)) {
+            // The download is kept: onResume picks it up once permission is granted.
+            pendingUpdate = apkFile
             setStatus(
                 "Android needs your permission before it will install an update.\n\n" +
                     "Allow \"Install unknown apps\" for Free Enterprise, then come back and\n" +
@@ -459,14 +500,29 @@ class FF4MainActivity : FF4MenuActivity() {
             return
         }
 
+        pendingUpdate = null
         InstallResultReceiver.remember(this)
         InstallResultReceiver.onResult = { message ->
             if (message != null) {
                 setStatus("Update failed:\n$message", FF4Theme.PINK)
                 submitMenu("update", listOf(FF4Menu.Item("Back to menu"))) { showMainMenu() }
             } else {
-                // The install was accepted; Android replaces us and restarts the app.
+                // The install was accepted; Android normally replaces and restarts us.
+                // Some devices leave the old process running, so offer the restart too.
                 setStatus("Installing… the app will restart on the new version.", FF4Theme.GREEN)
+                setHint("A  Select")
+                submitMenu("update", listOf(
+                    FF4Menu.Item("Restart now"),
+                    FF4Menu.Item("Back to menu"),
+                )) { i ->
+                    if (i == 0) {
+                        val relaunch = packageManager.getLaunchIntentForPackage(packageName)
+                        if (relaunch != null) startActivity(relaunch) else showMainMenu()
+                        finish()
+                    } else {
+                        showMainMenu()
+                    }
+                }
             }
         }
         try {
@@ -592,6 +648,7 @@ class FF4MainActivity : FF4MenuActivity() {
                 FF4Menu.Item("Interface", if (ff4) "FF4 style" else "Classic"),
                 FF4Menu.Item("Appearance", "colors & size"),
                 FF4Menu.Item("Open classic UI now", ""),
+                FF4Menu.Item("Share diagnostics log", "freeenterprise.log"),
                 FF4Menu.Item("Back", ""),
             )) { i ->
             when (i) {
@@ -602,8 +659,41 @@ class FF4MainActivity : FF4MenuActivity() {
                 }
                 1 -> EditorSettingsDialog.show(this) { }
                 2 -> startActivity(Intent(this, MainActivity::class.java))
-                3 -> showMainMenu()
+                3 -> shareLog()
+                4 -> showMainMenu()
             }
+        }
+    }
+
+    /**
+     * Hand the log to whatever the player uses to send things.
+     *
+     * The file sits in `FF4_FE/logs`, which the existing FileProvider already exposes, so a
+     * tester can attach it to a bug report without Shizuku, root or a cable.
+     */
+    private fun shareLog() {
+        val file = AppLog.path()
+        if (file == null || !file.exists()) {
+            setStatus("No log yet - it is written as you use the app.", FF4Theme.YELLOW)
+            return
+        }
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                this, "$packageName.fileprovider", file,
+            )
+            startActivity(
+                Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_SUBJECT, "Free Enterprise log")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    },
+                    "Share diagnostics log",
+                )
+            )
+        } catch (e: Exception) {
+            setStatus("Could not share the log: ${e.message}", FF4Theme.PINK)
         }
     }
 
@@ -614,7 +704,9 @@ class FF4MainActivity : FF4MenuActivity() {
      * finished update check - or any other sub-menu - closed the whole app.
      */
     override fun onBackRequested(): Boolean {
-        if (inSettings || menuLayer != "main") {
+        // menuLayer is "" when the activity was recreated, which used to make the first
+        // Back merely redraw the menu - one press wasted before it could return.
+        if (inSettings || (menuLayer.isNotEmpty() && menuLayer != "main")) {
             showMainMenu()
             return true
         }

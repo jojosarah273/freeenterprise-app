@@ -25,7 +25,7 @@ class UiSection(val title: String, val controls: List<UiControl>)
 /**
  * Parses assets/spec/ui_spec.json (extracted from the site's compiled uispec.js).
  *
- * Doors/entrances randomization ships in the engine (4.7.0.Gale) but is not
+ * Doors/entrances randomization ships in the engine (4.7.0-Gale) but is not
  * offered in our menus yet. Flip [DOORS_ENABLED] to true to light it up — the
  * spec, engine and assets are already in place. See DESIGN_FF4_UI.md §11.
  */

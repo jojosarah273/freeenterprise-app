@@ -17,6 +17,7 @@ object EditorPrefs {
     private const val KEY_PAD_HAPTIC = "onscreen_haptic"
     private const val KEY_PAD_FADE = "onscreen_fade"    // dim when untouched
     private const val KEY_PAD_SWAP = "onscreen_swap"    // left-handed layout
+    private const val KEY_ENGINE = "engine_id"          // gale | golbez
 
     const val UI_FF4 = "ff4"
     const val UI_CLASSIC = "classic"
@@ -96,6 +97,25 @@ object EditorPrefs {
 
     fun setOnscreenFade(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_PAD_FADE, on).apply()
+    }
+
+    /** Which randomizer engine Generate uses. Defaults to the production engine. */
+    /**
+     * Whether the player has already been introduced to the Golbez fork. It is asked once, so
+     * the fork is deliberate without nagging everyone who tries it.
+     */
+    fun golbezIntroSeen(context: Context): Boolean =
+        prefs(context).getBoolean("golbez_intro_seen", false)
+
+    fun setGolbezIntroSeen(context: Context) {
+        prefs(context).edit().putBoolean("golbez_intro_seen", true).apply()
+    }
+
+    fun engine(context: Context): String =
+        prefs(context).getString(KEY_ENGINE, Engines.gale.id) ?: Engines.gale.id
+
+    fun setEngine(context: Context, id: String) {
+        prefs(context).edit().putString(KEY_ENGINE, id).apply()
     }
 
     fun onscreenSwap(context: Context): Boolean =

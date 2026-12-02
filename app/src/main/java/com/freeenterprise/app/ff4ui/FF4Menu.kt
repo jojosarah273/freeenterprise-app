@@ -66,13 +66,19 @@ class FF4Menu @JvmOverloads constructor(
     }
 
     fun submit(items: List<Item>, initialSelected: Int = -1, onActivate: (Int) -> Unit) {
+        // A menu is rebuilt from scratch whenever a row is toggled or expanded.
+        // Remember where the cursor sits on screen first: rebuilding empties the
+        // ScrollView (which clamps its offset to the top) and re-measures every
+        // row, so without this a long list snaps back to its first line the moment
+        // any lower option is used.
+        val anchor = cursorScreenOffset()
         this.items = items
         this.onActivate = onActivate
         rebuild()
         model.reset(items.map { it.toCoreItem() }, initialSelected)
         selected = model.selected
         updateRowStyles()
-        ensureSelectionVisible()
+        restoreScroll(anchor)
         // Make sure the pointer and focus land here when a menu is (re)shown,
         // e.g. after backing out of a deeper layer.
         requestFocus()
@@ -110,16 +116,88 @@ class FF4Menu @JvmOverloads constructor(
     /** Scroll the nearest ancestor ScrollView so the selected row is visible. */
     private fun ensureSelectionVisible() {
         val row = rows.getOrNull(selected)?.root ?: return
+        scrollToShow(row, animate = true)
+    }
+
+    private fun scrollAncestor(): android.widget.ScrollView? {
         var parent: android.view.ViewParent? = this.parent
         while (parent != null) {
-            if (parent is android.widget.ScrollView) {
-                val target = (row.top - (parent.height - row.height) / 2)
-                    .coerceAtLeast(0)
-                parent.smoothScrollTo(0, target)
-                return
-            }
+            if (parent is android.widget.ScrollView) return parent
             parent = parent.parent
         }
+        return null
+    }
+
+    /** [view]'s top relative to [ancestor], summing through any nesting. */
+    private fun offsetWithin(ancestor: View, view: View): Int {
+        var y = 0
+        var v: View? = view
+        while (v != null && v !== ancestor) {
+            y += v.top
+            v = v.parent as? View
+        }
+        return y
+    }
+
+    /**
+     * Where the cursor row currently sits inside the scroll viewport, or null when
+     * nothing has been laid out yet. Captured before a rebuild so the same row can
+     * be put back in the same place afterwards.
+     */
+    private fun cursorScreenOffset(): Int? {
+        val scroll = scrollAncestor() ?: return null
+        val row = rows.getOrNull(selected)?.root ?: return null
+        if (row.height <= 0 || scroll.height <= 0) return null
+        return offsetWithin(scroll, row) - scroll.scrollY
+    }
+
+    /**
+     * Put the rebuilt list back where it was. Runs after layout: every row's top is
+     * 0 until it has been measured, so scrolling any earlier targets 0 - which is
+     * exactly the jump to the top this exists to prevent.
+     */
+    private fun restoreScroll(anchor: Int?) {
+        val row = rows.getOrNull(selected)?.root ?: return
+        val scroll = scrollAncestor() ?: return
+        val apply = Runnable {
+            if (row.height <= 0 || scroll.height <= 0) return@Runnable
+            val rowTop = offsetWithin(scroll, row)
+            val target = if (anchor != null) {
+                // Keep the cursor on the same screen line it occupied before.
+                rowTop - anchor
+            } else {
+                (rowTop - (scroll.height - row.height) / 2)
+            }
+            scrollToOffset(scroll, target)
+        }
+        if (row.height > 0) row.post(apply)
+        row.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(
+                v: View, l: Int, t: Int, r: Int, b: Int,
+                oldL: Int, oldT: Int, oldR: Int, oldB: Int,
+            ) {
+                v.removeOnLayoutChangeListener(this)
+                v.post(apply)
+            }
+        })
+    }
+
+    /** Scroll so [row] is on screen; smooth for cursor moves, instant for rebuilds. */
+    private fun scrollToShow(row: View, animate: Boolean) {
+        val scroll = scrollAncestor() ?: return
+        if (row.height <= 0 || scroll.height <= 0) return
+        val rowTop = offsetWithin(scroll, row)
+        scrollToOffset(scroll, rowTop - (scroll.height - row.height) / 2, animate)
+    }
+
+    private fun scrollToOffset(
+        scroll: android.widget.ScrollView,
+        target: Int,
+        animate: Boolean = false,
+    ) {
+        val content = (scroll.getChildAt(0)?.height ?: 0) - scroll.height
+        val clamped = target.coerceIn(0, content.coerceAtLeast(0))
+        if (animate) scroll.smoothScrollTo(0, clamped) else scroll.scrollTo(0, clamped)
     }
 
     /** The game's own POINTER.png, scaled to our pixel grid, nearest-neighbour. */

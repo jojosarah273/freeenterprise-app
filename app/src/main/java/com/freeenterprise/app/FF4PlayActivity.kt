@@ -44,6 +44,14 @@ class FF4PlayActivity : FF4MenuActivity() {
 
     override fun onResume() {
         super.onResume()
+        // A screen above us may have said where to land: Generate and Play both anchor to
+        // the seed list, so returning from either collapses the chain instead of
+        // retracing the menus that led there.
+        val anchor = FF4Nav.consume()
+        if (anchor == FF4Nav.ANCHOR_SEED_LIST) {
+            showList()
+            return
+        }
         if (mode == MODE_LIST) showList()
     }
 
@@ -77,23 +85,85 @@ class FF4PlayActivity : FF4MenuActivity() {
         val fmt = SimpleDateFormat("MMM d", Locale.getDefault())
         val items = entries.map { rom ->
             val m = RomLibrary.readMeta(rom)
-            val save = RomLibrary.srmFile(rom)
-            val saveText = if (save.exists()) "save ${save.length() / 1024}K" else "no save"
-            val played = if (m.lastPlayed > 0) m.lastPlayed else m.created
-            val playedText = if (played > 0) fmt.format(Date(played)) else "—"
-            val subtitle = android.text.SpannableStringBuilder()
-            subtitle.append("seed ${m.seed.ifBlank { "?" }}  ·  ")
-            if (m.verification.isEmpty()) {
-                subtitle.append("no check")
-            } else {
-                subtitle.append(GameIcons.verification(this, m.verification, FF4Theme.textSmallPx(this)))
-            }
-            subtitle.append("  ·  $saveText  ·  last played $playedText")
-            FF4Menu.Item(
-                label = m.name.ifBlank { rom.nameWithoutExtension },
-                value = "${rom.length() / 1024}K",
-                subtitle = subtitle,
+            // One line, fixed columns: the game font is fixed-advance (every glyph 2,099
+            // units, measured) and each verification icon is two advances wide, so padded
+            // fields line up across entries however long the seed code or engine name is.
+            // "-" is deliberate - a middle dot is not in the font (glyph 0) and shifts
+            // everything after it.
+            // One line that uses the whole row: the name keeps the row label style (larger,
+            // white) and the metadata follows in smaller grey, so the value column is not left
+            // empty. The game font is fixed-advance (every glyph 2,099 units, measured), so the
+            // padded fields line up between entries; a middle dot is avoided because it is not in
+            // the font at all (glyph 0) and would shift everything after it.
+            val seedCol = m.seed.ifBlank { "?" }.take(SEED_COL).padEnd(SEED_COL)
+            val engineCol = Engines.byId(m.engine).display.padEnd(ENGINE_COL)
+            // Time spent, then the best in-game finish. The first field is FTA - real time
+            // with fast-forward expanded to its rate - because competition does not allow
+            // fast-forward, so FTA is the honest "how long did this take" figure. Seeds
+            // played before FTA was recorded only have RTA; they keep the RTA label rather
+            // than passing an unexpanded time off as FTA.
+            // The metadata is the record, but the clock also keeps its totals in prefs;
+            // taking the larger of each means a failed metadata write (or a seed whose
+            // JSON predates the fields) still shows the truth instead of a dash.
+            val key = rom.absolutePath
+            val prefs = getSharedPreferences("race_clock", MODE_PRIVATE)
+            val rtaSeconds = maxOf(
+                m.rtaSeconds ?: 0L,
+                prefs.getLong("banked_$key", 0L) / 1000L,
             )
+            val ftaSeconds = maxOf(
+                m.ftaSeconds ?: 0L,
+                rtaSeconds + prefs.getLong("banked_fast_$key", 0L) / 1000L,
+            )
+            // A stored finish that is not physically possible is not shown: 0.1.26 could
+            // record a nonsense IGT before the clock was real, and a bad number is worse
+            // than an empty one. Any genuine finish will replace it, being lower.
+            val storedIgt = m.igtSeconds?.takeIf {
+                it > 0L && it <= com.freeenterprise.ff4.Ff4IgtSanity.MAX_SECONDS
+            }
+            val timeLabel = if (ftaSeconds > 0L) "FTA " else "RTA "
+            val timeSeconds = when {
+                ftaSeconds > 0L -> ftaSeconds
+                rtaSeconds > 0L -> rtaSeconds
+                else -> null
+            }
+            val rtaCol = (timeLabel + (timeSeconds?.let {
+                com.freeenterprise.ff4.Ff4RaceClock.formatShort(it)
+            } ?: "-")).padEnd(RTA_COL)
+            val igtCol = ("IGT " + (storedIgt?.let {
+                com.freeenterprise.ff4.Ff4RaceClock.formatShort(it)
+            } ?: "-")).padEnd(IGT_COL)
+            // Fixed icon slots: an icon is two advances and its separator one, so four slots are
+            // the same width whether the seed has one check or four.
+            val iconField = android.text.SpannableStringBuilder()
+            for (slot in 0 until ICON_SLOTS) {
+                val tile = m.verification.getOrNull(slot)
+                if (tile != null) {
+                    iconField.append(
+                        GameIcons.verification(
+                            this@FF4PlayActivity, listOf(tile), FF4Theme.textSmallPx(this@FF4PlayActivity),
+                        )
+                    )
+                } else {
+                    iconField.append("  ")
+                }
+                if (slot < ICON_SLOTS - 1) iconField.append(' ')
+            }
+            val label = android.text.SpannableStringBuilder()
+            label.append(m.name.ifBlank { rom.nameWithoutExtension })
+            label.append(" - ")
+            val metaStart = label.length
+            label.append(seedCol).append(iconField).append(" ")
+                .append(engineCol).append(rtaCol).append(igtCol)
+            label.setSpan(
+                android.text.style.RelativeSizeSpan(META_SCALE), metaStart, label.length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+            label.setSpan(
+                android.text.style.ForegroundColorSpan(FF4Theme.GREY), metaStart, label.length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+            FF4Menu.Item(label = label, value = null, subtitle = null)
         }
         submitMenu("list", items) { i ->
             selected = entries.getOrNull(i)
@@ -152,10 +222,14 @@ class FF4PlayActivity : FF4MenuActivity() {
                 FF4Menu.Item("Back"),
             )) { i ->
             when (i) {
-                0 -> startActivity(
-                    Intent(this, FF4PlayerActivity::class.java)
-                        .putExtra("rom", rom.absolutePath)
-                )
+                0 -> {
+                    // Same rule for gameplay: leaving it returns to the seed list.
+                    FF4Nav.returnTo(FF4Nav.ANCHOR_SEED_LIST)
+                    startActivity(
+                        Intent(this, FF4PlayerActivity::class.java)
+                            .putExtra("rom", rom.absolutePath)
+                    )
+                }
                 1 -> showActions()
             }
         }
@@ -241,6 +315,12 @@ class FF4PlayActivity : FF4MenuActivity() {
         FlagSession.setFlags(m.flags)
         FlagSession.setPresetName("from ${m.name}")
         FlagSession.setSeed("")
+        // Regenerate on the engine that built this seed; its flags are that
+        // engine's vocabulary.
+        FlagSession.setEngineOverride(m.engine)
+        // Generate sits below the seed list, not on top of this menu: closing it should
+        // land on the list rather than back here, so the chain cannot grow.
+        FF4Nav.returnTo(FF4Nav.ANCHOR_SEED_LIST)
         startActivity(Intent(this, FF4GenerateActivity::class.java))
     }
 
@@ -310,6 +390,16 @@ class FF4PlayActivity : FF4MenuActivity() {
     }
 
     companion object {
+        /** Column widths in characters; the game font is fixed-advance, so this aligns. */
+        /** Metadata is drawn at this fraction of the row label size. */
+        private const val META_SCALE = 0.75f
+        private const val SEED_COL = 11
+        private const val ICON_SLOTS = 4     // ring, sword, shield, shirt
+        private const val ICON_CHARS = 3    // two advances for the icon, one for its separator
+        private const val ENGINE_COL = 13
+        private const val RTA_COL = 10
+        private const val IGT_COL = 10
+
         private const val MODE_LIST = 0
         private const val MODE_ACTIONS = 1
         private const val MODE_PLAY = 2

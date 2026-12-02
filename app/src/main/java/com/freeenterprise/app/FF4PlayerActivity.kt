@@ -48,13 +48,30 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
          * $7E1000-$17FF window the tracker reads.
          */
         private const val KEY_ITEM_FOUND_OFFSET = 0x500
-        private const val TRACKER_PAGES = 2
+        /** Tracker pages; which of them exist depends on the seed. */
+        private const val PAGE_OBJECTIVES = 0
+        private const val PAGE_KEY_ITEMS = 1
+        private const val PAGE_CHECKS = 2
     }
 
 
     private lateinit var surfaceView: SurfaceView
+    /** Two lines, top-left: the ROM's own clock and the run's real time. */
+    private var clockView: TextView? = null
+    private val raceClock = com.freeenterprise.ff4.Ff4RaceClock()
+    private var clockVisible = true
+    private val clockHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val clockTicker = object : Runnable {
+        override fun run() {
+            pollClock()
+            clockHandler.postDelayed(this, 1_000)
+        }
+    }
+
     private lateinit var root: FrameLayout
     private lateinit var padLayer: FrameLayout
+    /** The clock lives on its own layer: clearOverlay() must never take it away. */
+    private lateinit var clockLayer: FrameLayout
     private lateinit var overlayLayer: FrameLayout
     private var padControls: View? = null
     private var padView: com.freeenterprise.app.ff4ui.FF4TouchPadView? = null
@@ -67,6 +84,73 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     private var pauseIndex = 0
     private var trackerOpen = false
     private var trackerPage = 0
+
+    /** The seed's objective list from its own ROM; null when the seed has none. */
+    private val objectiveSet: com.freeenterprise.ff4.Ff4ObjectiveSet? by lazy {
+        loadObjectiveSet()
+    }
+
+    /** Objective text, from the engine's table (assets/objectives.json). */
+    private val objectiveDefs: Map<Int, com.freeenterprise.ff4.Ff4ObjectiveDef> by lazy {
+        parseObjectiveDefs()
+    }
+
+    /** Pages shown for this seed: objectives first when the seed has any, then key items. */
+    private val trackerPages: List<Int> by lazy {
+        val pages = ArrayList<Int>()
+        if (objectiveSet?.hasObjectives == true) pages.add(PAGE_OBJECTIVES)
+        pages.add(PAGE_KEY_ITEMS)
+        if (spoilerAvailable()) pages.add(PAGE_CHECKS)
+        pages
+    }
+
+    private fun parseObjectiveDefs(): Map<Int, com.freeenterprise.ff4.Ff4ObjectiveDef> {
+        return try {
+            val text = assets.open("objectives.json").bufferedReader().use { it.readText() }
+            val json = org.json.JSONObject(text)
+            buildMap {
+                for (code in json.keys()) {
+                    val o = json.getJSONObject(code)
+                    put(
+                        code.toInt(),
+                        com.freeenterprise.ff4.Ff4ObjectiveDef(
+                            slug = o.optString("slug"),
+                            template = o.optString("text"),
+                        ),
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    /** Objective configuration straight out of the seed ROM - no spoiler needed. */
+    private fun loadObjectiveSet(): com.freeenterprise.ff4.Ff4ObjectiveSet? {
+        val file = rom ?: return null
+        return try {
+            val bytes = file.readBytes()
+            val meta = RomLibrary.readMeta(file)
+            val flags = meta?.flags.orEmpty()
+            // The two engines keep these tables in different places: 4.6-Golbez puts the
+            // thresholds at $21F820 where 4.7-Gale keeps hard-required ids. Reading Gale's
+            // layout on a Golbez seed lists the objectives and never ticks them.
+            val layout = if (Engines.byId(meta?.engine.orEmpty()).id == Engines.golbez.id) {
+                com.freeenterprise.ff4.Ff4ObjectiveLayout.GOLBEZ_46
+            } else {
+                com.freeenterprise.ff4.Ff4ObjectiveLayout.GALE
+            }
+            com.freeenterprise.ff4.Ff4Objectives.fromRom(bytes, objectiveDefs, flags, layout)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun spoilerAvailable(): Boolean {
+        val file = rom ?: return false
+        return RomLibrary.readMeta(file)?.keyItems?.isNotEmpty() == true ||
+            RomLibrary.spoilerFile(file).exists()
+    }
     private var lastWram: ByteArray? = null
     private var firstFrameSeen = false
     private var fastForward = false
@@ -85,6 +169,9 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         val file = File(romPath)
         if (!file.exists()) { finish(); return }
         rom = file
+        // The phone's rate, known up front so FTA is right even when fast-forward was used
+        // in an earlier session and is not toggled this one.
+        raceClock.fastForwardMultiplier = 3
 
         surfaceView = SurfaceView(this).apply {
             holder.addCallback(this@FF4PlayerActivity)
@@ -101,6 +188,11 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
             descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         }
         root.addView(padLayer, matchParent())
+        clockLayer = FrameLayout(this).apply {
+            isClickable = false
+            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        }
+        root.addView(clockLayer, matchParent())
         overlayLayer = FrameLayout(this).apply { isClickable = false }
         root.addView(overlayLayer, matchParent())
         setContentView(root)
@@ -114,6 +206,7 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         }
         buildPadToggle()
         applyControlsVisibility()
+        buildClock()
     }
 
     // ------------------------------------------------------------ lifecycle
@@ -131,15 +224,25 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     override fun onPause() {
         super.onPause()
         session?.pause()
+        // Leaving the app stops the race clock; pausing inside the app does not, so there is
+        // no free time to think. The banked total survives the process.
+        raceClock.onHidden(android.os.SystemClock.elapsedRealtime())
+        clockHandler.removeCallbacks(clockTicker)
+        persistRaceClock()
     }
 
     override fun onResume() {
         super.onResume()
         if (!paused) session?.resume()
+        if (!raceClock.hasStarted) restoreRaceClock()
+        raceClock.onVisible(android.os.SystemClock.elapsedRealtime())
+        clockHandler.removeCallbacks(clockTicker)
+        clockHandler.post(clockTicker)
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        persistRaceClock()
         stopSession()
     }
 
@@ -174,6 +277,7 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     }
 
     private fun stopSession() {
+        persistRaceClock()
         watchdogRunnable?.let { mainHandler.removeCallbacks(it) }
         watchdogRunnable = null
         session?.stop()
@@ -423,6 +527,8 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
             hasState = state?.exists() == true,
             fastForward = fastForward,
             trackerKey = "L2",
+            clock = true,
+            clockVisible = clockVisible,
         )
         menu.submit(rows.toMenuItems(), pauseIndex) { index ->
             pauseIndex = index
@@ -433,6 +539,24 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
                 // reopen, so the row shows on/off
                 Ff4Action.TOGGLE_FAST_FORWARD -> { toggleFastForward(); openPause() }
                 Ff4Action.OPEN_TRACKER -> { closePause(); toggleTracker() }
+                Ff4Action.TOGGLE_CLOCK -> {
+                    // Show or hide the overlay only; the clock itself keeps running, because
+                    // hiding a clock must not stop a race.
+                    clockVisible = !clockVisible
+                    clockView?.visibility = if (clockVisible) View.VISIBLE else View.GONE
+                    closePause()
+                }
+                Ff4Action.RESET_RACE_CLOCK -> confirm(
+                    "Reset clock",
+                    "Start a new attempt?\nBoth clocks return to zero. A game reset does NOT " +
+                        "do this \u2014 it keeps the time.",
+                    "Reset clock"
+                ) {
+                    raceClock.reset(android.os.SystemClock.elapsedRealtime(), raceClock.igtSeconds)
+                    AppLog.event("clock", "reset by the player at igt=${raceClock.igtSeconds}s")
+                    persistRaceClock()
+                    closePause()
+                }
                 Ff4Action.RESET_CORE -> confirm(
                     "Reset core",
                     "Reset the emulator?\nUnsaved progress since the last save state is lost.",
@@ -468,6 +592,227 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         clearOverlay()
         paused = false
         session?.resume()
+    }
+
+    /**
+     * The two-line clock, top-left.
+     *
+     * A View rather than pixels drawn into the emulator image: the render loop only repaints
+     * on input (the flicker fix), so anything painted there would not tick. Small text, the
+     * game font, read from the corner of the eye and out of the way of the picture.
+     */
+    private fun buildClock() {
+        val view = TextView(this).apply {
+            FF4Theme.applyText(this@FF4PlayerActivity, this, FF4Theme.textSmallPx(this@FF4PlayerActivity))
+            setTextColor(FF4Theme.WHITE)
+            setShadowLayer(2f, 1f, 1f, android.graphics.Color.BLACK)
+            setPadding(dp(10), dp(8), dp(10), dp(6))
+            isClickable = false
+            isFocusable = false
+            text = clockText(0L)
+        }
+        clockView = view
+        attachClock()
+    }
+
+    private fun attachClock() {
+        val view = clockView ?: return
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        clockLayer.addView(
+            view,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP or android.view.Gravity.START,
+            ),
+        )
+        view.visibility = if (clockVisible) View.VISIBLE else View.GONE
+    }
+
+    /** Zeromus's battle id: 0x01B7, low byte then high, read by the game at $1800. */
+    private var sawFinalBattle = false
+    private var finishRecorded = false
+
+    /**
+     * A run is finished when the final battle has been won, or when an objective seed's
+     * required objectives are all complete - `Owin:game` and `Owin:crystal` end a run without
+     * Zeromus. The IGT at that moment is stored on the seed, and only a faster time replaces
+     * it, so a second completion cannot make a record worse.
+     */
+    private fun checkForFinish(wram: ByteArray, igt: Long) {
+        if (finishRecorded) return
+        // Nothing is a finish until the game's own clock is real. Before it runs, WRAM holds
+        // whatever boot or a text buffer left there, and both signals below read garbage from
+        // it - a build recorded 1553:56:25 for a two-minute session that way.
+        if (!igtLooksReal(igt)) return
+        val battle = (wram[0x800].toInt() and 0xFF) or ((wram[0x801].toInt() and 0xFF) shl 8)
+        val finalBattleNow = battle == 0x01B7
+        val objectivesDone = objectiveSet?.let {
+            com.freeenterprise.ff4.Ff4Objectives.withProgress(it, wram).complete
+        } == true
+
+        if (finalBattleNow) sawFinalBattle = true
+        val wonZeromus = sawFinalBattle && battle == 0
+        if (!wonZeromus && !objectivesDone) return
+
+        finishRecorded = true
+        AppLog.event(
+            "finish",
+            "igt=${com.freeenterprise.ff4.Ff4RaceClock.format(igt)} " +
+                "fta=${com.freeenterprise.ff4.Ff4RaceClock.formatMs(raceClock.fastElapsedMs(android.os.SystemClock.elapsedRealtime()))} " +
+                "rta=${com.freeenterprise.ff4.Ff4RaceClock.formatMs(raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()))} " +
+                "via=${if (objectivesDone) "objectives" else "zeromus"} resets=${raceClock.restarts}",
+        )
+        recordFinish(igt)
+    }
+
+    private fun toast(message: String) {
+        runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
+    }
+
+    /**
+     * Sanity gate for a recorded time: the clock must be running and the value must fit the
+     * session. See [com.freeenterprise.ff4.Ff4IgtSanity] for the rule and the real failure it
+     * was written for.
+     */
+    private fun igtLooksReal(igt: Long): Boolean {
+        val realSeconds = raceClock.elapsedMs(android.os.SystemClock.elapsedRealtime()) / 1000
+        val ok = com.freeenterprise.ff4.Ff4IgtSanity.plausible(
+            igtSeconds = igt,
+            realSeconds = realSeconds,
+            rate = raceClock.fastForwardMultiplier,
+            clockIsRunning = raceClock.igtIsLive,
+        )
+        if (!ok) {
+            AppLog.event("finish", "ignored: igt=${igt}s real=${realSeconds}s live=${raceClock.igtIsLive}")
+        }
+        return ok
+    }
+
+
+    /** Store the best IGT for this seed, replacing the stored time only if this one is lower. */
+    private fun recordFinish(igt: Long) {
+        // Belt and braces: the gate already ran in checkForFinish, and this is the one place
+        // that writes a record.
+        if (!igtLooksReal(igt)) return
+        val file = rom ?: return
+        val meta = RomLibrary.readMeta(file)
+        val previous = meta.igtSeconds
+        val pretty = com.freeenterprise.ff4.Ff4RaceClock.format(igt)
+        if (previous != null && previous <= igt) {
+            toast("Finished in $pretty - best stays " +
+                com.freeenterprise.ff4.Ff4RaceClock.format(previous))
+            return
+        }
+        RomLibrary.writeMeta(file, meta.copy(igtSeconds = igt))
+        toast("Finished in $pretty - recorded as this seed's best")
+    }
+
+    private fun clockText(rtaMs: Long, ftaMs: Long = rtaMs): String {
+        // Until the ROM clock moves there is nothing meaningful to show: the bytes hold
+        // whatever the boot left behind, so an em dash is honest and a number is not.
+        val igt = if (raceClock.igtIsLive) {
+            com.freeenterprise.ff4.Ff4RaceClock.format(raceClock.igtSeconds)
+        } else {
+            "\u2014"
+        }
+        val rta = com.freeenterprise.ff4.Ff4RaceClock.formatMs(rtaMs)
+        val fta = com.freeenterprise.ff4.Ff4RaceClock.formatMs(ftaMs)
+        // Order is deliberate: game time, then the fast-forward-adjusted total, then real
+        // time last - the number that decides a race sits at the bottom, nearest the picture.
+        return "IGT  " + igt + "\n" +
+            "FTA  " + fta + "\n" +
+            "RTA  " + rta
+    }
+
+    /** 1 Hz: read the ROM's clock, then repaint both lines. */
+    private fun pollClock() {
+        val session = session ?: return
+        val mono = android.os.SystemClock.elapsedRealtime()
+        if (!raceClock.hasStarted) raceClock.begin(mono, 0L)   // first frame of this attempt
+        // $1000-$18FF: game clock ($16A3), objective progress ($1520), reward-slot bits
+        // ($1510) and the current battle id ($1800). One read a second covers the lot.
+        session.readMemory(REGION_WRAM, 0x1000, 0x900) { data ->
+            val wram = data ?: ByteArray(0)
+            if (wram.size > 0x8FF) {
+                // $16A3 is a frame counter; $16A4-$16A6 are total seconds. Reading them
+                // as separate second/minute/hour fields is what made this clock wrong.
+                val igt = com.freeenterprise.ff4.Ff4RaceClock.igtFromClockBytes(
+                    frames = wram[0x6A3].toInt(),
+                    secondsLow = wram[0x6A4].toInt(),
+                    secondsHigh = wram[0x6A5].toInt(),
+                    secondsHigh2 = wram[0x6A6].toInt(),
+                )
+                raceClock.observeIgt(igt)
+                checkForFinish(wram, igt)
+            }
+            runOnUiThread {
+                val now = android.os.SystemClock.elapsedRealtime()
+                clockView?.text = clockText(raceClock.elapsedMs(now), raceClock.fastElapsedMs(now))
+            }
+        }
+        clockView?.text = clockText(raceClock.elapsedMs(mono), raceClock.fastElapsedMs(mono))
+    }
+
+    // --- persistence: the banked total survives leaving the app ---
+    private fun raceClockPrefs() = getSharedPreferences("race_clock", MODE_PRIVATE)
+
+    /**
+     * Write the clocks to the seed and to storage.
+     *
+     * Both totals are cumulative - the race clock carries them across sessions - so this is
+     * idempotent: running it on every pause, on the surface going away and on destroy cannot
+     * double count. FTA is stored as a total in the metadata (what the library shows) and as
+     * the *extra* over RTA in prefs, which is the form the clock needs to resume.
+     */
+    private fun persistRaceClock() {
+        val seed = intent.getStringExtra("rom") ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        val rtaMs = raceClock.elapsedMs(now)
+        val ftaMs = raceClock.fastElapsedMs(now).coerceAtLeast(rtaMs)
+        raceClockPrefs().edit()
+            .putLong("banked_$seed", rtaMs)
+            .putLong("banked_fast_$seed", ftaMs - rtaMs)
+            .apply()
+
+        val file = rom ?: return
+        try {
+            val meta = RomLibrary.readMeta(file)
+            val rtaSeconds = rtaMs / 1000
+            val ftaSeconds = ftaMs / 1000
+            if (meta.rtaSeconds != rtaSeconds || meta.ftaSeconds != ftaSeconds) {
+                RomLibrary.writeMeta(
+                    file, meta.copy(rtaSeconds = rtaSeconds, ftaSeconds = ftaSeconds),
+                )
+            }
+        } catch (_: Exception) {
+            // A library that cannot be written must not interrupt play.
+        }
+    }
+
+    /**
+     * Pick the clocks up where the last session left them.
+     *
+     * The seed's metadata is the authority - it survives cleared preferences and a renamed
+     * file - and prefs are the crash cache; the larger of each pair wins so a stale write
+     * can never lose time. FTA is restored as the *extra* over RTA, which is what the clock
+     * accumulates internally.
+     */
+    private fun restoreRaceClock() {
+        val seed = intent.getStringExtra("rom") ?: return
+        val prefs = raceClockPrefs()
+        val meta = try { rom?.let { RomLibrary.readMeta(it) } } catch (_: Exception) { null }
+        val rtaMs = maxOf(
+            (meta?.rtaSeconds ?: 0L) * 1000L,
+            prefs.getLong("banked_$seed", 0L),
+        )
+        val ftaMs = maxOf(
+            (meta?.ftaSeconds ?: 0L) * 1000L,
+            rtaMs + prefs.getLong("banked_fast_$seed", 0L),
+        )
+        if (rtaMs > 0L || ftaMs > 0L) {
+            raceClock.adoptBanked(rtaMs, (ftaMs - rtaMs).coerceAtLeast(0L))
+        }
     }
 
     private fun showError(message: String) {
@@ -527,7 +872,8 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     }
 
     private fun turnTrackerPage(delta: Int) {
-        trackerPage = (trackerPage + delta + TRACKER_PAGES) % TRACKER_PAGES
+        val count = trackerPages.ifEmpty { listOf(PAGE_KEY_ITEMS) }.size
+        trackerPage = (trackerPage + delta + count) % count
         val data = lastWram ?: run { readAndShowTracker(); return }
         showTracker(buildTrackerText(data))
     }
@@ -536,7 +882,30 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         if (wram == null || wram.isEmpty()) {
             return "No game state available yet.\nStart or load a game first."
         }
-        return if (trackerPage == 0) keyItemPage(wram) else checksPage(wram)
+        val pages = trackerPages.ifEmpty { listOf(PAGE_KEY_ITEMS) }
+        val pageId = pages[trackerPage.mod(pages.size)]
+        return when (pageId) {
+            PAGE_OBJECTIVES -> objectivesPage(wram, pageIndex = trackerPage.mod(pages.size) + 1, pageCount = pages.size)
+            PAGE_CHECKS -> checksPage(wram)
+            else -> keyItemPage(wram)
+        }
+    }
+
+    /**
+     * Objectives, read from the ROM's own list and the live progress bytes.
+     *
+     * This is the page the seed is actually played against when it has objectives, and it
+     * needs no spoiler: the codes, thresholds and required count are in the ROM and the
+     * progress is at `$7E1520`.
+     */
+    private fun objectivesPage(wram: ByteArray, pageIndex: Int = 1, pageCount: Int = 1): String {
+        val set = objectiveSet ?: return "This seed has no objectives.\n"
+        val live = com.freeenterprise.ff4.Ff4Objectives.withProgress(set, wram)
+        val sb = StringBuilder()
+        sb.append("PAGE $pageIndex / $pageCount   OBJECTIVES\n\n")
+        for (line in com.freeenterprise.ff4.Ff4Objectives.lines(live)) sb.append(line).append('\n')
+        sb.append('\n').append(live.footer()).append('\n')
+        return sb.toString()
     }
 
     /**
@@ -570,11 +939,13 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
             rom?.let { Spoiler.keyItemLocations(RomLibrary.spoilerFile(it)) }.orEmpty()
         }).filterNot { (_, place) -> place.contains("not available", ignoreCase = true) }
 
-        sb.append("PAGE 1 / $TRACKER_PAGES   KEY ITEM CHECKS\n\n")
+        val pageNo = trackerPages.indexOf(PAGE_KEY_ITEMS).let { if (it < 0) 0 else it } + 1
+        val pageTotal = trackerPages.ifEmpty { listOf(PAGE_KEY_ITEMS) }.size
+        sb.append("PAGE $pageNo / $pageTotal   KEY ITEM CHECKS\n\n")
         if (locations.isEmpty()) {
-            sb.append("This seed has no key-item data saved.\n")
-            sb.append("(Seeds generated before 0.1.18 did not record it — regenerate\n")
-            sb.append(" the seed, or drop a .spoiler.txt beside the ROM.)\n\n")
+            // No spoiler: list the engine's key items with what RAM knows (obtained or
+            // not). Locations are the only thing that genuinely needs spoiler data.
+            sb.append(heldOnlyKeyItems(obtained))
         } else {
             var checked = 0
             for ((name, place) in locations) {
@@ -595,10 +966,35 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     }
 
     /** Page 2 — the checks summary. */
+    /**
+     * Key items without a spoiler: name and whether it has been obtained.
+     *
+     * The rows are the engine's own 17-item order (`FE_KEY_ITEM_INDEX`), so the list is the
+     * same one the ROM ticks.
+     */
+    private fun heldOnlyKeyItems(obtained: Set<String>): String {
+        val sb = StringBuilder()
+        var got = 0
+        for ((name, index) in FE_KEY_ITEM_INDEX.entries.sortedBy { it.value }) {
+            val display = FE_KEY_ITEM_DISPLAY[name] ?: name
+            val have = name in obtained
+            if (have) got++
+            sb.append(if (have) "\u2713 " else "\u00b7 ").append(display).append('\n')
+            // `index` documents that this row is bit `index` of $7E1500, which is where
+            // `obtained` came from; kept so the order and the ROM can be checked together.
+            if (index < 0) sb.append("")
+        }
+        sb.append('\n').append("$got of ${FE_KEY_ITEM_INDEX.size} key items\n")
+        sb.append("(locations need this seed's spoiler)\n")
+        return sb.toString()
+    }
+
     private fun checksPage(wram: ByteArray): String {
         val sb = StringBuilder()
         val progress = CheckDb.progress(this, wram, 0x2A0)
-        sb.append("PAGE 2 / $TRACKER_PAGES   CHECKS\n\n")
+        val pageNo = trackerPages.indexOf(PAGE_CHECKS).let { if (it < 0) 0 else it } + 1
+        val pageTotal = trackerPages.ifEmpty { listOf(PAGE_KEY_ITEMS) }.size
+        sb.append("PAGE $pageNo / $pageTotal   CHECKS\n\n")
         sb.append("TOTAL   %d / %d\n".format(progress.opened, progress.total))
         for (world in listOf("Overworld", "Underworld", "Moon")) {
             val (o, t) = progress.byWorld[world] ?: continue
@@ -648,6 +1044,16 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
         "hook" to 8, "lucakey" to 9, "darkcrystal" to 10, "rattail" to 11,
         "adamant" to 12, "pan" to 13, "spoon" to 14, "pinktail" to 15,
         "crystal" to 16,
+    )
+
+    /** How the engine's key items read on screen, in the game's own wording. */
+    private val FE_KEY_ITEM_DISPLAY = mapOf(
+        "package" to "Package", "sandruby" to "SandRuby", "legendsword" to "Legend Sword",
+        "baronkey" to "Baron Key", "twinharp" to "TwinHarp", "earthcrystal" to "Earth Crystal",
+        "magmakey" to "Magma Key", "towerkey" to "Tower Key", "hook" to "Hook",
+        "lucakey" to "Luca Key", "darkcrystal" to "Darkness Crystal", "rattail" to "Rat Tail",
+        "adamant" to "Adamant", "pan" to "Pan", "spoon" to "Spoon", "pinktail" to "Pink Tail",
+        "crystal" to "Crystal",
     )
 
     private fun feKeyItemIndex(name: String): Int? = FE_KEY_ITEM_INDEX[normalise(name)]
@@ -746,6 +1152,11 @@ class FF4PlayerActivity : FF4Activity(), SurfaceHolder.Callback {
     private fun toggleFastForward() {
         fastForward = !fastForward
         session?.setFastForward(fastForward)
+        // FTA follows the emulator's real rate: EmulatorSession runs 3x while held, so
+        // one real second is three seconds of game. Stated here rather than assumed by
+        // the clock, because the desktop build runs 4x.
+        raceClock.fastForwardMultiplier = 3
+        raceClock.setFastForward(fastForward, android.os.SystemClock.elapsedRealtime())
         updateFastForwardButton()   // the FF button turns yellow while active
     }
 

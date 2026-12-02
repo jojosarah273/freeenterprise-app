@@ -80,35 +80,71 @@ class FF4FlagEditorActivity : FF4Activity() {
 
         menu.onSelectionChanged = { i -> updateHintForSelection(i) }
 
+        // BEFORE ensureExtracted: when everything is already unpacked the callback
+        // runs synchronously, and any message it sets (a spec failure, an unpack
+        // error) must not be overwritten by this placeholder afterwards.
+        hintText.text = "Starting engine…"
         engine = SeedEngine(this) {}
         engine.ensureExtracted(
             onDone = { engineReady = true; startEditor() },
             onError = { hintText.text = "Engine unpack failed: $it" }
         )
-        hintText.text = "Starting engine…"
     }
 
     // ------------------------------------------------------------------ setup
 
     private fun startEditor() {
         try {
-            val raw = AppContent.read(this, "spec/ui_spec.json")
+            // The selected engine's own spec: switching engines swaps the editor's
+            // rows, so a 4.6 session offers 4.6's flags and nothing else.
+            val raw = Engines.specJson(this, Engines.selected(this).id)
             sections = UiSpec.parse(raw)
         } catch (e: Exception) {
             hintText.text = "Spec load failed: ${e.message}"
             return
         }
         val m = FlagEditorModel(sections)
-        m.onModelChanged = { scheduleSync() }
+        m.onModelChanged = {
+            // Generation and the next visit to this screen both read FlagSession, and
+            // the engine round-trip that used to be the only writer is debounced by
+            // 300 ms and then asynchronous. Enabling Golbez and backing out straight
+            // away therefore left the PREVIOUS flags in place: the seed was built
+            // without him, and reopening the editor showed his row off again.
+            // Publish what the model asks for immediately; the canonical string
+            // replaces it when the engine answers.
+            publishRequestedFlags()
+            scheduleSync()
+        }
         m.onEngineResult = { updateStatus() }
         model = m
 
         val initial = intent.getStringExtra("flags") ?: FlagSession.flags()
         if (initial.isBlank()) {
             m.addAll(emptyList())
+            showCategories()
         } else {
+            // The engine decodes the flag string off the UI thread, so the categories
+            // must not be drawn until it answers: drawing first shows every category
+            // as "0 on" and every row unset, until entering a section and coming back
+            // happens to re-render it. Say what is happening instead of showing a
+            // wrong answer, and keep a timer so a stuck engine cannot leave the
+            // screen blank with no way to tell.
+            validityText.text = "Loading flags\u2026"
+            validityText.setTextColor(FF4Theme.GREY)
+            var loaded = false
+            val timeout = Runnable {
+                if (loaded) return@Runnable
+                loaded = true
+                validityText.text = "\u2717 flags did not load \u2014 go back and reopen"
+                validityText.setTextColor(FF4Theme.PINK)
+                showCategories()
+            }
+            uiHandler.postDelayed(timeout, 12_000)
             engine.flagList(initial) { json ->
                 runOnUiThread {
+                    if (loaded) return@runOnUiThread
+                    loaded = true
+                    uiHandler.removeCallbacks(timeout)
                     try {
                         val o = JSONObject(json)
                         val list = mutableListOf<String>()
@@ -118,10 +154,13 @@ class FF4FlagEditorActivity : FF4Activity() {
                     } catch (e: Exception) {
                         hintText.text = "Could not load flags: ${e.message}"
                     }
+                    // Counts and the flag text are derived from the model, so both
+                    // are now truthful; the list has to be drawn after this point.
+                    updateStatus()
+                    showCategories()
                 }
             }
         }
-        showCategories()
     }
 
     // ------------------------------------------------------------- engine sync
@@ -137,6 +176,7 @@ class FF4FlagEditorActivity : FF4Activity() {
         val token = ++syncToken
         engine.flagsFromList(m.rebuildFlagList()) { json ->
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 if (token != syncToken) return@runOnUiThread
                 try {
                     val o = JSONObject(json)
@@ -152,6 +192,14 @@ class FF4FlagEditorActivity : FF4Activity() {
                             add(e.optString("severity") to e.optString("message"))
                         }
                     }
+                    // Flags this engine's spec cannot represent are accepted by the editor but
+                    // silently lost at generation - a Golbez Cstart:not_* next to an inclusion,
+                    // for instance. Name them here, before a seed is built without them.
+                    val dropped = buildList {
+                        val arr = o.optJSONArray("dropped")
+                        if (arr != null) for (i in 0 until arr.length()) add(arr.getString(i))
+                    }
+                    droppedFlags = dropped
                     m.applyEngineResult(
                         canonical = o.optString("flags"),
                         binary = o.optString("binary_flags"),
@@ -166,12 +214,46 @@ class FF4FlagEditorActivity : FF4Activity() {
         }
     }
 
+    /**
+     * Write the model's requested flag list to the session now.
+     *
+     * The engine canonicalises it later and generation canonicalises it again, so the
+     * requested form is always valid to hand over - the point is that it is never stale.
+     */
+    private fun publishRequestedFlags() {
+        val m = model ?: return
+        FlagSession.setFlags(m.rebuildFlagList().joinToString(" "))
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Leaving with a sync still pending must not lose the last edit.
+        publishRequestedFlags()
+    }
+
+    override fun onDestroy() {
+        syncRunnable?.let { uiHandler.removeCallbacks(it) }
+        uiHandler.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    /** Flags the engine accepted but cannot represent, so it will drop them. */
+    private var droppedFlags: List<String> = emptyList()
+
+    /** The counts last drawn in the category list, so redraws only happen on change. */
+    private var lastCategoryCounts: List<Pair<String, Int>>? = null
+
     private fun updateStatus() {
         val m = model ?: return
         FlagSession.setFlags(m.canonicalFlags)
         flagsText.text = m.canonicalFlags
-        if (m.valid) {
-            validityText.text = "Flags OK"
+        val total = sections.sumOf { enabledCount(it) }
+        if (droppedFlags.isNotEmpty()) {
+            validityText.text = "\u26a0 this engine cannot apply: " +
+                droppedFlags.joinToString(", ")
+            validityText.setTextColor(FF4Theme.PINK)
+        } else if (m.valid) {
+            validityText.text = "Flags OK \u00b7 $total actuated"
             validityText.setTextColor(FF4Theme.GREEN)
         } else {
             val errors = m.log.filter { it.first == "error" }
@@ -179,6 +261,21 @@ class FF4FlagEditorActivity : FF4Activity() {
                 (errors.firstOrNull()?.let { " — ${it.second}" } ?: "")
             validityText.setTextColor(FF4Theme.PINK)
         }
+        refreshCategoryCounts()
+    }
+
+    /**
+     * Keep the "N on" column honest. The counts are derived from the model, so a
+     * toggle in a section leaves them stale until the list is redrawn; redrawing it
+     * here (only when a count actually changed) means the summary is always right
+     * when the player backs out, and never flickers while they are inside a section.
+     */
+    private fun refreshCategoryCounts() {
+        if (mode != MODE_CATEGORIES) return
+        val counts = sections.map { it.title to enabledCount(it) }
+        if (counts == lastCategoryCounts) return
+        lastCategoryCounts = counts
+        showCategories()
     }
 
     // -------------------------------------------------------------- level 0
@@ -198,17 +295,28 @@ class FF4FlagEditorActivity : FF4Activity() {
         updateHintForSelection(menu.selected)
     }
 
+    /**
+     * Distinct flags switched on in this section.
+     *
+     * Counted by flag name rather than by control, because the tree offers the same flag
+     * more than once - every "Include X" exists under both the standard and the relaxed
+     * branch - and counting controls made a single toggle report "+2".
+     */
     private fun enabledCount(section: UiSection): Int {
         val m = model ?: return 0
-        var n = 0
+        val seen = HashSet<String>()
         fun walk(controls: List<UiControl>) {
             for (c in controls) {
-                if (!c.isContainer && !c.isSeparator && !c.isSelect && m.isEnabled(c.flag)) n++
+                if (!c.isContainer && !c.isSeparator && !c.isSelect &&
+                    m.isEnabled(c.flag)
+                ) {
+                    seen.add(c.flag)
+                }
                 if (c.subcontrols.isNotEmpty()) walk(c.subcontrols)
             }
         }
         walk(section.controls)
-        return n
+        return seen.size
     }
 
     private fun openSection(index: Int) {

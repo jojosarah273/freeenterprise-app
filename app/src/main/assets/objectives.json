@@ -1,0 +1,366 @@
+{
+  "1": {
+    "slug": "char_cecil",
+    "text": "Get Cecil"
+  },
+  "2": {
+    "slug": "char_kain",
+    "text": "Get Kain"
+  },
+  "3": {
+    "slug": "char_rydia",
+    "text": "Get Rydia"
+  },
+  "4": {
+    "slug": "char_tellah",
+    "text": "Get Tellah"
+  },
+  "5": {
+    "slug": "char_edward",
+    "text": "Get Edward"
+  },
+  "6": {
+    "slug": "char_rosa",
+    "text": "Get Rosa"
+  },
+  "7": {
+    "slug": "char_yang",
+    "text": "Get Yang"
+  },
+  "8": {
+    "slug": "char_palom",
+    "text": "Get Palom"
+  },
+  "9": {
+    "slug": "char_porom",
+    "text": "Get Porom"
+  },
+  "14": {
+    "slug": "char_cid",
+    "text": "Get Cid"
+  },
+  "18": {
+    "slug": "char_edge",
+    "text": "Get Edge"
+  },
+  "19": {
+    "slug": "char_fusoya",
+    "text": "Get FuSoYa"
+  },
+  "32": {
+    "slug": "boss_dmist",
+    "text": "Defeat D.Mist"
+  },
+  "33": {
+    "slug": "boss_officer",
+    "text": "Defeat Officer"
+  },
+  "34": {
+    "slug": "boss_octomamm",
+    "text": "Defeat Octomamm"
+  },
+  "35": {
+    "slug": "boss_antlion",
+    "text": "Defeat Antlion"
+  },
+  "36": {
+    "slug": "boss_waterhag",
+    "text": "Defeat Waterhag (boss version)"
+  },
+  "37": {
+    "slug": "boss_mombomb",
+    "text": "Defeat MomBomb"
+  },
+  "38": {
+    "slug": "boss_fabulgauntlet",
+    "text": "Defeat the Fabul Gauntlet"
+  },
+  "39": {
+    "slug": "boss_milon",
+    "text": "Defeat Milon"
+  },
+  "40": {
+    "slug": "boss_milonz",
+    "text": "Defeat Milon Z."
+  },
+  "41": {
+    "slug": "boss_mirrorcecil",
+    "text": "Defeat D.Knight"
+  },
+  "42": {
+    "slug": "boss_guard",
+    "text": "Defeat the Guards (boss)"
+  },
+  "43": {
+    "slug": "boss_karate",
+    "text": "Defeat Karate"
+  },
+  "44": {
+    "slug": "boss_baigan",
+    "text": "Defeat Baigan"
+  },
+  "45": {
+    "slug": "boss_kainazzo",
+    "text": "Defeat Kainazzo"
+  },
+  "46": {
+    "slug": "boss_darkelf",
+    "text": "Defeat the Dark Elf (dragon form)"
+  },
+  "47": {
+    "slug": "boss_magus",
+    "text": "Defeat the Magus Sisters"
+  },
+  "48": {
+    "slug": "boss_valvalis",
+    "text": "Defeat Valvalis"
+  },
+  "49": {
+    "slug": "boss_calbrena",
+    "text": "Defeat Calbrena"
+  },
+  "50": {
+    "slug": "boss_golbez",
+    "text": "Defeat Golbez"
+  },
+  "51": {
+    "slug": "boss_lugae",
+    "text": "Defeat Dr. Lugae"
+  },
+  "52": {
+    "slug": "boss_darkimp",
+    "text": "Defeat the Dark Imps (boss)"
+  },
+  "53": {
+    "slug": "boss_kingqueen",
+    "text": "Defeat K.Eblan and Q.Eblan"
+  },
+  "54": {
+    "slug": "boss_rubicant",
+    "text": "Defeat Rubicant"
+  },
+  "55": {
+    "slug": "boss_evilwall",
+    "text": "Defeat EvilWall"
+  },
+  "56": {
+    "slug": "boss_asura",
+    "text": "Defeat Asura"
+  },
+  "57": {
+    "slug": "boss_leviatan",
+    "text": "Defeat Leviatan"
+  },
+  "58": {
+    "slug": "boss_odin",
+    "text": "Defeat Odin"
+  },
+  "59": {
+    "slug": "boss_bahamut",
+    "text": "Defeat Bahamut"
+  },
+  "60": {
+    "slug": "boss_elements",
+    "text": "Defeat Elements"
+  },
+  "61": {
+    "slug": "boss_cpu",
+    "text": "Defeat CPU"
+  },
+  "62": {
+    "slug": "boss_paledim",
+    "text": "Defeat Pale Dim"
+  },
+  "63": {
+    "slug": "boss_wyvern",
+    "text": "Defeat Wyvern"
+  },
+  "64": {
+    "slug": "boss_plague",
+    "text": "Defeat Plague"
+  },
+  "65": {
+    "slug": "boss_dlunar",
+    "text": "Defeat the D.Lunars"
+  },
+  "66": {
+    "slug": "boss_ogopogo",
+    "text": "Defeat Ogopogo"
+  },
+  "67": {
+    "slug": "quest_mistcave",
+    "text": "Defeat the boss of the Mist Cave"
+  },
+  "68": {
+    "slug": "quest_waterfall",
+    "text": "Defeat the boss of the Waterfall"
+  },
+  "69": {
+    "slug": "quest_antlionnest",
+    "text": "Complete the Antlion Nest"
+  },
+  "70": {
+    "slug": "quest_hobs",
+    "text": "Rescue the hostage on Mt. Hobs"
+  },
+  "71": {
+    "slug": "quest_fabul",
+    "text": "Defend Fabul"
+  },
+  "72": {
+    "slug": "quest_ordeals",
+    "text": "Complete Mt. Ordeals"
+  },
+  "73": {
+    "slug": "quest_baroninn",
+    "text": "Defeat the bosses of Baron Inn"
+  },
+  "74": {
+    "slug": "quest_baroncastle",
+    "text": "Liberate Baron Castle"
+  },
+  "75": {
+    "slug": "quest_magnes",
+    "text": "Complete Cave Magnes"
+  },
+  "76": {
+    "slug": "quest_zot",
+    "text": "Complete the Tower of Zot"
+  },
+  "77": {
+    "slug": "quest_dwarfcastle",
+    "text": "Defeat the bosses of Dwarf Castle"
+  },
+  "78": {
+    "slug": "quest_lowerbabil",
+    "text": "Defeat the boss of Lower Bab-il"
+  },
+  "79": {
+    "slug": "quest_falcon",
+    "text": "Launch the Falcon"
+  },
+  "80": {
+    "slug": "quest_sealedcave",
+    "text": "Complete the Sealed Cave"
+  },
+  "81": {
+    "slug": "quest_monsterqueen",
+    "text": "Defeat the queen at the Town of Monsters"
+  },
+  "82": {
+    "slug": "quest_monsterking",
+    "text": "Defeat the king at the Town of Monsters"
+  },
+  "83": {
+    "slug": "quest_baronbasement",
+    "text": "Defeat the Baron Castle basement throne"
+  },
+  "84": {
+    "slug": "quest_giant",
+    "text": "Complete the Giant of Bab-il"
+  },
+  "85": {
+    "slug": "quest_cavebahamut",
+    "text": "Complete Cave Bahamut"
+  },
+  "86": {
+    "slug": "quest_murasamealtar",
+    "text": "Conquer the vanilla Murasame altar"
+  },
+  "87": {
+    "slug": "quest_crystalaltar",
+    "text": "Conquer the vanilla Crystal Sword altar"
+  },
+  "88": {
+    "slug": "quest_whitealtar",
+    "text": "Conquer the vanilla White Spear altar"
+  },
+  "89": {
+    "slug": "quest_ribbonaltar",
+    "text": "Conquer the vanilla Ribbon room"
+  },
+  "90": {
+    "slug": "quest_masamunealtar",
+    "text": "Conquer the vanilla Masamune altar"
+  },
+  "91": {
+    "slug": "quest_burnmist",
+    "text": "Burn village Mist with the Package"
+  },
+  "92": {
+    "slug": "quest_curefever",
+    "text": "Cure the fever with the SandRuby"
+  },
+  "93": {
+    "slug": "quest_unlocksewer",
+    "text": "Unlock the sewer with the Baron Key"
+  },
+  "94": {
+    "slug": "quest_music",
+    "text": "Break Dark Elf's spell with the TwinHarp"
+  },
+  "95": {
+    "slug": "quest_toroiatreasury",
+    "text": "Open the Toroia treasury with the Earth Crystal"
+  },
+  "96": {
+    "slug": "quest_magma",
+    "text": "Drop the Magma Key into the Agart well"
+  },
+  "97": {
+    "slug": "quest_supercannon",
+    "text": "Destroy the Super Cannon"
+  },
+  "98": {
+    "slug": "quest_unlocksealedcave",
+    "text": "Unlock the Sealed Cave"
+  },
+  "99": {
+    "slug": "quest_bigwhale",
+    "text": "Raise the Big Whale"
+  },
+  "100": {
+    "slug": "quest_traderat",
+    "text": "Trade away the Rat Tail"
+  },
+  "101": {
+    "slug": "quest_forge",
+    "text": "Have Kokkol forge Legend Sword with Adamant"
+  },
+  "102": {
+    "slug": "quest_wakeyang",
+    "text": "Wake Yang with the Pan"
+  },
+  "103": {
+    "slug": "quest_tradepan",
+    "text": "Return the Pan to Yang's wife"
+  },
+  "104": {
+    "slug": "quest_tradepink",
+    "text": "Trade away the Pink Tail"
+  },
+  "105": {
+    "slug": "quest_pass",
+    "text": "Unlock the Pass door in Toroia"
+  },
+  "106": {
+    "slug": "internal_ki",
+    "text": "Obtain %d key %t"
+  },
+  "107": {
+    "slug": "internal_bosscollector",
+    "text": "Defeat %d %t"
+  },
+  "108": {
+    "slug": "internal_goldhunter",
+    "text": "Bring %d GP to Tory in Agart"
+  },
+  "109": {
+    "slug": "internal_dkmatter",
+    "text": "Bring DkMatters to Kory in Agart"
+  },
+  "110": {
+    "slug": "internal_external",
+    "text": "Complete external goal and use EagleEye"
+  }
+}

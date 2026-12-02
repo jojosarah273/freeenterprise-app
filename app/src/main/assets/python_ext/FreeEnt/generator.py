@@ -1144,7 +1144,11 @@ def build(romfile, options, force_recompile=False):
     zip_buffer.seek(0)
     embedded_report = zip_buffer.read()
 
-    key = os.getenv('FE_EMBEDDED_REPORT_KEY').encode("utf-8")
+    # AES accepts only 16, 24 or 32 byte keys; an empty or malformed value in the
+    # environment must not break generation (pyaes says only "Invalid key size").
+    key = (os.getenv('FE_EMBEDDED_REPORT_KEY') or 'default_report_key_12345').encode("utf-8")
+    if len(key) not in (16, 24, 32):
+        key = b'default_report_key_12345'
     aes = pyaes.AESModeOfOperationCTR(key)
     encrypted_report = aes.encrypt(embedded_report)
 

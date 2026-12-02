@@ -3,9 +3,12 @@ package com.freeenterprise.app
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.View
 import android.widget.EditText
 import com.freeenterprise.ff4.Ff4Action
 import com.freeenterprise.ff4.Ff4Rows
+import com.freeenterprise.app.ff4ui.FF4Dialog
 import com.freeenterprise.app.ff4ui.FF4Menu
 import com.freeenterprise.app.ff4ui.FF4MenuActivity
 import com.freeenterprise.app.ff4ui.FF4ProgressOverlay
@@ -22,6 +25,9 @@ class FF4GenerateActivity : FF4MenuActivity() {
 
     private lateinit var engine: SeedEngine
     private var engineReady = false
+    private var firstCheckDone = false
+    /** Engine unpack and the first validation are still in flight: draw a note, not a menu. */
+    private var loading = true
     private var generating = false
     private var syncToken = 0
     private var lastValid: Boolean? = null
@@ -62,27 +68,105 @@ class FF4GenerateActivity : FF4MenuActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         engine = SeedEngine(this) {}
+        // The engine handoff is applied BEFORE the first validation. The unpack callback can
+        // answer before onResume does, and then a Golbez flag string ("Conly:golbez") would be
+        // read by whichever engine happened to be selected - which is exactly how
+        // "invalid flags: conlygolbez" appeared while the Golbez engine was the right one.
+        applyEngineHandoff()
         engine.ensureExtracted(
-            onDone = { engineReady = true; refresh() },
-            onError = { setStatus("Engine unpack failed: $it", FF4Theme.PINK) }
+            onDone = {
+                engineReady = true
+                // A check that ran before the engine was unpacked returned early, so run it
+                // again now that the flags can actually be read.
+                checkFlags()
+                endLoadingIfReady()
+            },
+            onError = {
+                loading = false
+                setStatus("Engine unpack failed: $it", FF4Theme.PINK)
+            }
+        )
+        // A stuck engine must not leave the note up for ever.
+        progressHandler.postDelayed(
+            {
+                if (loading) {
+                    loading = false
+                    firstCheckDone = true
+                    setStatus("Engine did not answer \u2014 go back and reopen.", FF4Theme.PINK)
+                    refresh()
+                }
+            },
+            12_000,
         )
         refresh()
     }
 
     override fun onResume() {
         super.onResume()
+        applyEngineHandoff()
         refresh()
     }
 
+    /**
+     * A "New seed with these flags" handoff carries the seed's engine; switch to it before
+     * anything is validated, so the flags meet their own vocabulary. One-shot: the first
+     * caller consumes it, which is why both onCreate and onResume can ask.
+     */
+    private fun applyEngineHandoff() {
+        FlagSession.engineOverride()?.let { id ->
+            if (Engines.byId(id).id != id) {
+                // Not bundled in this build: say so rather than silently using Gale.
+                setStatus("That seed's engine is not bundled in this build.", FF4Theme.PINK)
+            } else if (id != EditorPrefs.engine(this)) {
+                EditorPrefs.setEngine(this, id)
+                setStatus(
+                    "Engine: ${Engines.byId(id).display} (this seed's ruleset)", FF4Theme.YELLOW,
+                )
+            }
+            FlagSession.setEngineOverride(null)
+        }
+    }
+
     private fun refresh() {
-        showMenu()
+        // A late engine answer must never rebuild a menu the player has opened...
+        if (menuLayer.isNotEmpty() && menuLayer != "main") return
+        // ...but the check itself always runs. That is the rule the earlier deadlock broke:
+        // loading waits for the first answer, so the answer must be requested regardless of
+        // whether we are loading. Only the *rendering* is gated.
+        if (loading) showLoadingNote() else showMenu()
         checkFlags()
+    }
+
+    /**
+     * Nothing to point the cursor at while the engine and the flags are still arriving.
+     * Back still works, so a stuck screen is never a trap.
+     */
+    private fun showLoadingNote() {
+        menu.visibility = View.GONE
+        setStatus("Loading engine and flags\u2026", FF4Theme.GREY)
+        setHint("")
+    }
+
+    /** Loading ends when the engine is ready AND the first validation has answered. */
+    private fun endLoadingIfReady() {
+        if (!loading) return
+        if (!engineReady || !firstCheckDone) return
+        loading = false
+        refresh()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (loading && keyCode != KeyEvent.KEYCODE_BACK && keyCode != KeyEvent.KEYCODE_BUTTON_B) {
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun currentFlags() = FlagSession.flags()
     private fun currentSeed() = FlagSession.seed()
 
     private fun showMenu() {
+        menu.visibility = View.VISIBLE
         val flags = currentFlags()
         val seed = currentSeed()
         val preset = FlagSession.presetName()
@@ -92,9 +176,11 @@ class FF4GenerateActivity : FF4MenuActivity() {
             flagsSet = flags.isNotBlank(),
             seedName = seed,
             valid = lastValid != false,
+            engineName = Engines.selected(this).display,
         )
         submitMenu("generate", rows.toMenuItems()) { i ->
             when (rows.getOrNull(i)?.action) {
+                Ff4Action.CHOOSE_ENGINE -> showEnginePicker()
                 Ff4Action.CHOOSE_PRESET ->
                     startActivity(Intent(this, FF4PresetActivity::class.java))
                 Ff4Action.CHOOSE_FLAGS -> startActivity(
@@ -117,12 +203,17 @@ class FF4GenerateActivity : FF4MenuActivity() {
         if (raw.isBlank()) {
             lastValid = true
             lastError = null
+            firstCheckDone = true
+            endLoadingIfReady()
             setStatus("Flags: none yet — choose a preset or open the flag editor.", FF4Theme.YELLOW)
             return
         }
         if (!engineReady) {
             setStatus("Flags: $raw\n(engine starting…)", FF4Theme.WHITE)
             return
+        }
+        if (!firstCheckDone) {
+            setStatus("Loading flags\u2026", FF4Theme.GREY)
         }
         val token = ++syncToken
 
@@ -162,7 +253,11 @@ class FF4GenerateActivity : FF4MenuActivity() {
 
     private fun validateSanitised() {
         val flags = currentFlags()
-        if (flags.isBlank()) return
+        if (flags.isBlank()) {
+            firstCheckDone = true
+            endLoadingIfReady()
+            return
+        }
         val token = ++syncToken
         engine.checkFlags(flags) { json ->
             runOnUiThread {
@@ -188,9 +283,11 @@ class FF4GenerateActivity : FF4MenuActivity() {
                     } else {
                         setStatus("Flags: $canonical$note\n✗ $firstMsg", FF4Theme.PINK)
                     }
+                    firstCheckDone = true
                     showMenu()
                 } catch (e: Exception) {
                     setStatus("Flag check failed: ${e.message}", FF4Theme.PINK)
+                    firstCheckDone = true
                 }
             }
         }
@@ -240,6 +337,65 @@ class FF4GenerateActivity : FF4MenuActivity() {
             .show()
     }
 
+    /**
+     * Engine choice, as a menu layer like the flagset picker. Switching clears the
+     * flag session: flags from one engine are mostly invalid on another, and
+     * silently dropping them at generation would look like the app losing work.
+     */
+    private fun showEnginePicker() {
+        val selected = Engines.selected(this)
+        setStatus("Engine — options, presets and validation follow this choice.", FF4Theme.WHITE)
+        setHint("A  Select      B  Back")
+        submitMenu("engines", Engines.all.map { engine ->
+            FF4Menu.Item(
+                engine.display,
+                if (engine.id == selected.id) "selected" else "",
+                subtitle = engine.note,
+            )
+        }) { i ->
+            val picked = Engines.all.getOrNull(i) ?: return@submitMenu
+            if (picked.id == Engines.golbez.id && !EditorPrefs.golbezIntroSeen(this)) {
+                // Said once, when it is first chosen: what it is, that it is not the default,
+                // and that its behaviour comes from the fork rather than from the app.
+                FF4Dialog.confirm(
+                    this,
+                    "Golbez engine",
+                    "4.6.0-Golbez is a fork of the randomizer, not the randomizer: it\n" +
+                        "replaces FuSoYa with a playable Golbez, changes his gear and\n" +
+                        "level curve, and keeps one battle sprite for every slot.\n" +
+                        "Seeds remember their engine; new seeds start on Gale again.",
+                    yes = "Use Golbez",
+                    no = "Cancel",
+                    onYes = {
+                        EditorPrefs.setGolbezIntroSeen(this)
+                        EditorPrefs.setEngine(this, picked.id)
+                        FlagSession.clear()
+                        lastValid = null
+                        setStatus(
+                            "Engine: ${picked.display}\n" +
+                                "Your flag selection was cleared - each engine has its own flags.",
+                            FF4Theme.YELLOW,
+                        )
+                        showMenu()
+                    },
+                    onNo = { showEnginePicker() },
+                )
+                return@submitMenu
+            }
+            if (picked.id != selected.id) {
+                EditorPrefs.setEngine(this, picked.id)
+                FlagSession.clear()
+                lastValid = null
+                setStatus(
+                    "Engine: ${picked.display}\n" +
+                        "Your flag selection was cleared — each engine has its own flags.",
+                    FF4Theme.YELLOW,
+                )
+            }
+            showMenu()
+        }
+    }
+
     private fun editSeed() {
         val input = EditText(this).apply {
             setText(currentSeed())
@@ -259,6 +415,15 @@ class FF4GenerateActivity : FF4MenuActivity() {
 
     private fun generate() {
         if (generating) return
+        // Refuse rather than fall back: generating on Gale after selecting Golbez (or
+        // on a half-extracted engine) produces a seed that is not what was asked for.
+        if (Engines.selectedOrNull(this) == null) {
+            setStatus(
+                "The selected engine is not ready.\nChoose an engine on this screen and try again.",
+                FF4Theme.PINK,
+            )
+            return
+        }
         if (!engineReady) {
             setStatus("Engine still starting…", FF4Theme.YELLOW)
             return
@@ -272,6 +437,11 @@ class FF4GenerateActivity : FF4MenuActivity() {
             return
         }
         generating = true
+        AppLog.event(
+            "generate",
+            "engine=${Engines.selected(this).display} seed=${currentSeed().ifBlank { "(random)" }} " +
+                "flags=${currentFlags().take(300)}",
+        )
         setStatus("Generating — this can take up to a minute…", FF4Theme.YELLOW)
         setHint("Please wait…")
         // Modal progress window: nothing is usable during generation, so we
@@ -299,7 +469,21 @@ class FF4GenerateActivity : FF4MenuActivity() {
         engine.generate(
             currentFlags(),
             currentSeed(),
-            "{}",
+            // The Golbez engine's validated boot mode is quickstart (its lock spec
+            // says so, and its own webui builds that way): the vanilla pregame
+            // naming screen draws the starting character from a stale embedded
+            // vanilla sheet the fork's lock does not cover. Gale is untouched.
+            // The Golbez fork has no site deployment of its own, so it runs with its
+            // native (unsalted) environment - that alone makes our ROMs byte-identical
+            // to the fork's own tool for the same seed and flags.
+            //
+            // QUICKSTART MUST NOT BE SET. The fork initialises its character expansion
+            // during the pregame screen (global names, per-slot character data); with
+            // quickstart the screen is skipped, that initialisation never runs, and the
+            // game falls back to vanilla actor data - which is exactly what "FuSoYa's
+            // battle sprite in Golbez's palettes, field sprite gone mini" looked like.
+            // The fork's own tool does not pass -q, and neither do we.
+            if (Engines.selected(this).id == Engines.golbez.id) "{\"native_env\":true}" else "{}",
             progressPath = progressFile?.absolutePath,
         ) { json ->
             runOnUiThread { onGenerateResult(json) }
@@ -317,22 +501,46 @@ class FF4GenerateActivity : FF4MenuActivity() {
             val o = JSONObject(json)
             if (o.optString("status") != "ok") {
                 setStatus("Generation failed: ${o.optString("error")}", FF4Theme.PINK)
+                AppLog.error("generate", "failed: ${o.optString("error")}")
                 showMenu()
                 return
             }
             val seed = o.optString("seed")
+            // Flags the engine dropped: the seed does NOT contain them, whatever the
+            // editor showed, so the result screen has to say so.
+            val droppedList = buildList {
+                val arr = o.optJSONArray("dropped_flags")
+                if (arr != null) for (k in 0 until arr.length()) add(arr.getString(k))
+            }
+            val droppedNote = if (droppedList.isEmpty()) "" else
+                "\n\u26a0 engine ignored: " + droppedList.joinToString(", ")
             val sourcePath = o.optString("path")
             val verification = mutableListOf<String>()
             val v = o.optJSONArray("verification")
             if (v != null) for (i in 0 until v.length()) verification.add(v.getString(i))
             val flags = o.optString("flags")
             val source = java.io.File(sourcePath)
-            android.util.Log.i("FEGen", "generated seed=$seed source=$sourcePath exists=${source.exists()}")
 
             if (!source.exists()) {
                 setStatus("Engine finished but the ROM file is missing:\n$sourcePath", FF4Theme.PINK)
                 showMenu()
                 return
+            }
+
+            // The Golbez engine defines correctness itself, in the manifest it ships
+            // with (LOCKED_MANIFEST.json - the same spec verify_golbez_lock.py uses).
+            // Run it here so every seed proves itself on the phone that will play it,
+            // rather than trusting a host-side check.
+            var lockNote = ""
+            if (Engines.selected(this).id == Engines.golbez.id) {
+                when (val lock = GolbezLock.verify(this, source)) {
+                    null -> lockNote = "\nGolbez lock: reference data not bundled"
+                    else -> lockNote = if (lock.passed) {
+                        "\nGolbez lock: verified (${lock.regions} regions)"
+                    } else {
+                        "\nGolbez lock FAILED: ${lock.detail}"
+                    }
+                }
             }
 
             val libraryFile = try {
@@ -352,6 +560,7 @@ class FF4GenerateActivity : FF4MenuActivity() {
                         // already receive. Only the location is ever shown; no
                         // separate spoiler file is required for the tracker.
                         keyItems = Spoiler.keyItemLocations(o.optString("private_spoiler")),
+                        engine = Engines.selected(this).id,
                     )
                 )
             } catch (e: Exception) {
@@ -362,10 +571,6 @@ class FF4GenerateActivity : FF4MenuActivity() {
             }
 
             val visible = RomLibrary.listRoms(this).any { it.absolutePath == libraryFile.absolutePath }
-            android.util.Log.i(
-                "FEGen",
-                "library=${libraryFile.absolutePath} visible=$visible folder=${RomLibrary.folder(this).absolutePath}"
-            )
             if (!visible) {
                 setStatus("Saved, but the library cannot see it yet:\n${libraryFile.absolutePath}", FF4Theme.PINK)
                 showMenu()
@@ -374,11 +579,16 @@ class FF4GenerateActivity : FF4MenuActivity() {
 
             FlagSession.setSeed(seed)
             setStatus(
-                "Generated seed $seed\nCheck: ${verification.joinToString("/")}\n" +
+                "Generated seed $seed\nCheck: ${verification.joinToString("/")}" + lockNote +
+                      droppedNote + "\n" +
                     "Saved to ${RomLibrary.folder(this).name}/${libraryFile.name}",
-                FF4Theme.GREEN
+                if (lockNote.contains("FAILED") || lockNote.contains("not bundled") ||
+                      droppedList.isNotEmpty()
+                  ) FF4Theme.PINK else FF4Theme.GREEN
             )
             setHint("A  Select      B  Back")
+            // The next seed starts from the default engine again.
+            Engines.resetToDefault(this)
         val rows = Ff4Rows.completed()
         submitMenu("genresult", rows.toMenuItems()) { i ->
             when (rows.getOrNull(i)?.action) {
@@ -396,6 +606,7 @@ class FF4GenerateActivity : FF4MenuActivity() {
 
     override fun onBackRequested(): Boolean {
         if (generating) return true   // generation is modal
+        if (menuLayer == "engines") { showMenu(); return true }
         finish()
         return true
     }

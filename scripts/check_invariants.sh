@@ -18,6 +18,34 @@ bad()  { printf '  \033[31mFAIL\033[0m %s\n' "$1"; fails=$((fails+1)); }
 has()    { grep -q -- "$2" "$1" && ok "$3" || bad "$3"; }
 hasnot() { grep -q -- "$2" "$1" && bad "$3" || ok "$3"; }
 
+echo "Updates install in the app"
+has "$J/AppInstaller.kt" 'packageInstaller' "the APK is committed to an installer session"
+has "$J/AppInstaller.kt" 'canRequestPackageInstalls' "the install permission is checked"
+has "$J/FF4MainActivity.kt" 'pendingUpdate' "a download waiting on permission is remembered"
+has "$J/FF4MainActivity.kt" 'Restart now' "and the player is offered the restart"
+has "$J/FF4MainActivity.kt" 'showReleaseNotes' "release notes are shown in the menu"
+has "$J/FF4MainActivity.kt" 'Ff4ReleaseNotes.lines' "rendered from the release body, not a web page"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4ReleaseNotes.kt 'fun lines' \
+    "the markdown flattener is a tested core function"
+has "$J/AppInstaller.kt" 'installedSignerSha256' "the download must be signed by our key"
+
+echo "Diagnostics a tester can actually send"
+has "$J/AppLog.kt" 'freeenterprise.log' "logs go to a readable file"
+has "$J/AppLog.kt" 'RomLibrary.folder(context)' \
+    "in the FF4_FE folder the player already uses"
+has "$J/AppLog.kt" 'MAX_BYTES' "the log rotates instead of growing forever"
+has "$J/FeApp.kt" 'setDefaultUncaughtExceptionHandler' \
+    "crashes are written to the log"
+has "$J/FF4MainActivity.kt" 'shareLog' "Settings can share it"
+has "$J/FF4GenerateActivity.kt" 'AppLog.event(' "generation is logged"
+has "$J/FF4PlayerActivity.kt" 'AppLog.event(' "finishes and ignored clocks are logged"
+
+echo "Documentation stays current"
+python3 scripts/update_readme.py --check >/dev/null 2>&1 && ok "README's generated block is current" \
+    || bad "README's generated block is stale (run scripts/update_readme.py)"
+python3 scripts/make_objective_table.py --check >/dev/null 2>&1 && ok "objective names match the engine" \
+    || bad "objectives.json is stale (run scripts/make_objective_table.py)"
+
 echo "Progress overlay"
 has    "$J/ff4ui/FF4ProgressOverlay.kt" 'stageText.text = title' \
        "update() uses the caller's title"
@@ -201,6 +229,292 @@ has "$D/GameSession.kt" 'nativeClearAudio'        "audio is consumed, not accumu
 has "$D/GameSession.kt" 'FAST_FORWARD_SPEED'      "fast-forward is paced above real time"
 has "$D/GameSession.kt" 'if (fastForward) EmulatorBridge.nativeClearAudio()' \
     "fast-forward drops audio instead of being paced by it"
+
+echo "Multiple engines (dev builds: gale + golbez)"
+# Each engine must be a self-contained directory whose editor spec came from that
+# engine's own compiler, and the app must never confuse which engine is in play.
+E=app/src/main/assets/engine_golbez
+[ -f "$E/manifest.json" ] && ok "the golbez engine is bundled with a manifest" || bad "engine_golbez missing or has no manifest.json"
+[ -f "$E/assets/ui_spec.json" ] && ok "its flag editor spec is bundled" || bad "engine_golbez has no ui_spec.json"
+[ -f "$E/assets/presets.json" ] && ok "its presets are bundled" || bad "engine_golbez has no presets.json"
+[ -d "$E/golbez_reference" ] && ok "its engine data dir is bundled" || bad "engine_golbez is missing golbez_reference"
+# The axtor -> actor table is FE's own character-assignment output. Overwriting it
+# (attempted in 0.1.26-dev.golbez.10) decoupled it from the assignment and made EVERY
+# party member fall back to vanilla actor data - worse than the duplicate bug it was
+# meant to fix. It must never be written by the lock again.
+hasnot "$E/FreeEnt/golbez_lock.py" 'AXTOR_TABLE' "the axtor table is left to the engine"
+[ ! -d "$E/FreeEnt/server" ] && ok "the web server tree stays out of the APK" \
+    || bad "engine_golbez bundles the web server tree (wasted APK size)"
+if find "$E" -name "*.smc" -o -name "*.sfc" | grep -qv golbez_reference; then
+    bad "a ROM is inside the golbez engine assets"
+else
+    ok "no ROMs in the golbez engine assets"
+fi
+has app/src/main/python/fe_bridge.py '_ENGINE_DIRS'  "the bridge tracks every engine dir for purging"
+hasnot app/src/main/python/fe_bridge.py "'python_ext' in p" "the purge loop is engine-neutral"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4Rows.kt 'CHOOSE_ENGINE' "the Engine row is a shared, pinned row"
+has "$J/FF4GenerateActivity.kt" 'showEnginePicker'    "Generate offers the engine choice"
+has "$J/FF4GenerateActivity.kt" 'engine = Engines.selected(this).id' "a generated seed records its engine"
+has "$J/FF4FlagEditorActivity.kt" 'Engines.specJson'  "the editor loads the selected engine's spec"
+has "$J/Presets.kt" 'Engines.presetsJson'             "presets come from the selected engine"
+has "$J/RomLibrary.kt" 'engine = if (o.has("engine"))' "old seed metadata defaults to gale"
+has "$J/FF4PlayActivity.kt" 'Engines.byId(m.engine).display' "sessions list the engine that made them"
+has "$J/FF4PlayActivity.kt" 'setEngineOverride'      "regenerating honours the seed's engine"
+has "$J/SeedEngine.kt" 'pointBridgeAt'                "the interpreter is pointed at the selected engine"
+has "$J/SeedEngine.kt" 'reload_engine'                "switching engines drops cached modules"
+# Full engine isolation, proven by reproducing the fork author's own canonical ROM
+# byte-for-byte in the exact phone sequence (gale first, switch, generate):
+# native environment, quickstart, and a compile cache per engine.
+has app/src/main/python/fe_bridge.py "metaconfig.get('native_env')" \
+    "the bridge can run an engine in its own deployment environment"
+has "$J/FF4GenerateActivity.kt" 'native_env'              "golbez builds run the fork's own environment"
+has "$J/SeedEngine.kt" 'f4c_cache_"'                      "compile caches are per engine"
+has "$J/SeedEngine.kt" 'cacheDirFor'                      "the cache is chosen by engine"
+has "$J/SeedEngine.kt" 'val stale = bundled.filter'    "every bundled engine has its own stamp check"
+has "$J/SeedEngine.kt" 'context.assets.list(it.assetDir) != null' \
+    "engines not bundled in this build are skipped, not forced"
+# The bug that read as a hang: with everything already extracted the callback runs
+# synchronously, and a placeholder set afterwards buried the real message ("Spec load
+# failed") under "Starting engine..." forever.
+has "$J/FF4FlagEditorActivity.kt" 'hintText.text = "Starting engine…"
+        engine' "the placeholder is set before the extraction callback"
+has "$J/FlagEditorActivity.kt" 'romStatus.text = "v${BuildConfig.VERSION_NAME} · Starting engine… " + baseRomStatus()
+        engine' "classic editor: placeholder before callback too"
+has desktop/src/main/kotlin/com/freeenterprise/desktop/Main.kt 'includeEngine = false' \
+    "desktop omits the row until it has engines of its own"
+hasnot desktop/src/main/kotlin/com/freeenterprise/desktop/Main.kt 'FE_SCRIPT' \
+    "no leftover diagnostic pad hooks in the desktop build"
+# The Golbez engine is the only one that redefines game graphics, and its own
+# manifest is the definition of a correct ROM. The app checks it on-device, so a
+# bad ROM can never hide behind "it worked on the build machine".
+[ -f "$J/GolbezLock.kt" ] && ok "the on-device lock verifier exists" || bad "GolbezLock.kt is missing"
+has "$J/GolbezLock.kt" 'LOCKED_MANIFEST.json' "it reads the fork's own manifest"
+has "$J/GolbezLock.kt" 'locked_vanilla'      "it checks the vanilla-locked regions too"
+has "$J/GolbezLock.kt" '0x0AB307'            "it checks the palette selector byte"
+has "$J/FF4GenerateActivity.kt" 'GolbezLock.verify' "every golbez seed is verified on generation"
+has "$J/FF4GenerateActivity.kt" 'Golbez lock: verified' "a pass is shown to the player"
+has "$J/FF4GenerateActivity.kt" 'Golbez lock FAILED'  "a failure is shown, in pink"
+# The solo-Golbez warning was removed once the fork fixed duplicates and palettes
+# (5bdf951): every Golbez slot now uses the same sheet and palette, so there is no
+# configuration left to warn about.
+# A menu is rebuilt on every toggle/expand, which empties the ScrollView and leaves
+# every row unmeasured. Scrolling then targets 0 - the cursor jumps to the top of a
+# long list. The fix: capture the cursor's screen line first, restore after layout.
+has "$J/ff4ui/FF4Menu.kt" 'val anchor = cursorScreenOffset()' \
+    "a rebuilt menu remembers the cursor's screen line"
+has "$J/ff4ui/FF4Menu.kt" 'restoreScroll(anchor)' \
+    "and puts it back after the rebuild"
+has "$J/ff4ui/FF4Menu.kt" 'addOnLayoutChangeListener' \
+    "scrolling waits for the rebuilt rows to be measured"
+has "$J/ff4ui/FF4Menu.kt" 'if (row.height <= 0 || scroll.height <= 0) return' \
+    "and never scrolls against an unmeasured row"
+hasnot "$J/ff4ui/FF4Menu.kt" 'row.top - (parent.height - row.height) / 2' \
+    "the stale pre-layout scroll target is gone"
+# Two UI structure rules the user asked for, both easy to regress.
+# 1. Generate must never let a late engine answer rebuild a menu the player has opened -
+#    that is what reset the list under them - and it must never gate the screen on that
+#    answer, which deadlocked a build and (worse) could hold up generation.
+has "$J/FF4GenerateActivity.kt" 'if (menuLayer.isNotEmpty() && menuLayer != "main") return' \
+    "late flag answers never rebuild a sub-layer, but the first draw still happens"
+hasnot "$J/FF4GenerateActivity.kt" 'if (menuLayer != "main") return' \
+    "the guard cannot block the initial empty layer again"
+# The engine handoff MUST be applied before the first validation, or a Golbez flag string is
+# read by Gale and reported as "invalid flags: Conly:golbez".
+has "$J/FF4GenerateActivity.kt" 'override fun onResume' \
+    "Generate keeps its onResume"
+has "$J/FF4GenerateActivity.kt" 'private fun applyEngineHandoff' \
+    "the seed's engine handoff lives in one place"
+python3 - <<'PY' || bad "the handoff is applied in onCreate as well as onResume"
+import sys
+src = open("app/src/main/java/com/freeenterprise/app/FF4GenerateActivity.kt").read()
+create = src[src.index("override fun onCreate"): src.index("override fun onResume")]
+sys.exit(0 if "applyEngineHandoff()" in create else 1)
+PY
+ok "the handoff is applied in onCreate as well as onResume"
+has "$J/FF4GenerateActivity.kt" 'private var loading' \
+    "Generate has a loading state (note, no cursor)"
+has "$J/FF4GenerateActivity.kt" 'showLoadingNote' "with a note in place of the menu"
+has "$J/FF4GenerateActivity.kt" 'endLoadingIfReady' \
+    "the note ends when the engine and the first answer are in"
+# Loading waits for the first flag check, so the check MUST be requested regardless of the
+# loading state - gating it behind loading deadlocked a build. Verified by removing it.
+python3 - <<'PY' || bad "the flag check runs regardless of the loading state (no deadlock)"
+import sys
+src = open("app/src/main/java/com/freeenterprise/app/FF4GenerateActivity.kt").read()
+body = src[src.index("private fun refresh() {"):]
+body = body[: body.index("\n    }")]
+sys.exit(0 if "checkFlags()" in body and "if (loading) showLoadingNote() else showMenu()" in body else 1)
+PY
+ok "the flag check runs regardless of the loading state (no deadlock)"
+has "$J/FF4GenerateActivity.kt" 'Engine did not answer' \
+    "a stuck engine times out instead of loading forever"
+# The main menu's root-layer test must tolerate a recreated activity (menuLayer is ""), or the
+# first Back press only redraws the menu - one press wasted.
+has "$J/FF4MainActivity.kt" 'menuLayer.isNotEmpty() && menuLayer != "main"' \
+    "Back from a recreated main menu returns instead of redrawing"
+# Tracker: objectives from the seed's own ROM and RAM; the spoiler is only used where it is
+# genuinely needed (key-item locations, and the checks page).
+has "$J/FF4PlayerActivity.kt" 'Ff4Objectives.fromRom' \
+    "objectives come from the seed's own ROM"
+has "$J/FF4PlayerActivity.kt" 'withProgress' "objective progress comes from WRAM"
+has "$J/FF4PlayerActivity.kt" 'PAGE_OBJECTIVES' "the tracker has an objectives page"
+has "$J/FF4PlayerActivity.kt" 'checkForFinish' "a finished run is detected"
+has "$J/FF4PlayerActivity.kt" 'igtLooksReal' \
+    "a finish needs a real clock, not the bytes boot left behind"
+has "$J/FF4PlayerActivity.kt" 'Ff4IgtSanity.plausible' \
+    "and the time must fit the session"
+has "$J/FF4PlayActivity.kt" 'MAX_SECONDS' \
+    "an impossible stored finish is not displayed"
+has "$J/FF4PlayerActivity.kt" 'previous <= igt' \
+    "and only a faster IGT replaces the stored one"
+has "$J/RomLibrary.kt" 'igt_seconds' "the finish time lives in the seed metadata"
+# The clocks were written to the metadata but never read back, so the library showed nothing
+# while the values sat in the file. Every stored field needs both a put and an optLong/opt*.
+python3 - <<'PY' || bad "each stored clock is read back as well as written"
+import re, sys
+src = open("app/src/main/java/com/freeenterprise/app/RomLibrary.kt").read()
+missing = []
+for key in ("igt_seconds", "rta_seconds", "fta_seconds"):
+    writes = len(re.findall(rf'put\("{key}"', src))
+    reads = len(re.findall(rf'o\.(?:optLong|has)\("{key}"', src))
+    if writes < 1 or reads < 2:      # has() and optLong() both appear when read
+        missing.append(key)
+sys.exit(1 if missing else 0)
+PY
+ok "each stored clock is read back as well as written"
+has "$J/FF4PlayActivity.kt" 'ENGINE_COL' "seed rows use fixed columns"
+hasnot "$J/FF4PlayActivity.kt" 'last played ' "and no longer trail a \"last played\" field"
+has "$J/FF4PlayerActivity.kt" 'Ff4ObjectiveLayout.GOLBEZ_46' \
+    "the 4.6 layout is used for Golbez seeds (its thresholds are at \$21F820)"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4Objectives.kt 'GOLBEZ_46' \
+    "both layouts exist in core"
+has app/src/main/assets/objectives.json '"slug"' "the objective name table ships"
+
+# 2. Returning from Generate or Play lands on the seed list, not halfway back down.
+has "$J/FF4Nav.kt" 'object FF4Nav' "screens declare a return anchor"
+has "$J/FF4PlayActivity.kt" 'FF4Nav.returnTo(FF4Nav.ANCHOR_SEED_LIST)' \
+    "Generate and Play anchor to the seed list"
+has "$J/FF4PlayActivity.kt" 'FF4Nav.consume()' \
+    "and returning consumes it to show the list"
+
+# The race clock: IGT from the ROM, RTA from monotonic time, and pausing must not buy
+# free time. The overlay needs its own layer so clearing the pause/tracker overlay cannot
+# remove it, and it must be small FF4 text in the top-left corner.
+has "$J/FF4PlayerActivity.kt" 'private lateinit var clockLayer' \
+    "the clock has a layer of its own"
+has "$J/FF4PlayerActivity.kt" 'clockLayer.addView' \
+    "and is attached there, not to the pause overlay"
+has "$J/FF4PlayerActivity.kt" 'Gravity.TOP or android.view.Gravity.START' \
+    "it sits in the top-left corner"
+has "$J/FF4PlayerActivity.kt" 'FF4Theme.textSmallPx' \
+    "in small FF4 text"
+has "$J/FF4PlayerActivity.kt" 'IGT  ' "and shows IGT"
+has "$J/FF4PlayerActivity.kt" 'RTA  ' "and RTA"
+has "$J/FF4PlayerActivity.kt" 'FTA  ' "and FTA under them"
+# The order is a user decision: IGT, then FTA, then RTA.
+python3 - <<'PY' || bad "the clocks read IGT, FTA, RTA top to bottom"
+import re, sys
+src = open("app/src/main/java/com/freeenterprise/app/FF4PlayerActivity.kt").read()
+m = re.search(r'return "IGT  " \+ igt \+.*?return', src, re.S)
+order = re.findall(r'"(IGT|FTA|RTA)  "', src[src.index('return "IGT  "'): src.index('return "IGT  "') + 400])
+sys.exit(0 if order[:3] == ['IGT', 'FTA', 'RTA'] else 1)
+PY
+ok "the clocks read IGT, FTA, RTA top to bottom"
+has "$J/FF4PlayerActivity.kt" 'raceClock.fastForwardMultiplier = 3' \
+    "FTA uses the phone's real fast-forward rate"
+has "$J/FF4PlayerActivity.kt" 'raceClock.setFastForward' \
+    "and follows the fast-forward toggle"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4RaceClock.kt 'fun fastElapsedMs' \
+    "FTA is computed, not guessed"
+has core/src/test/kotlin/com/freeenterprise/ff4/Ff4RaceClockTest.kt 'fastForwardAccruesFasterButLeavesRtaAlone' \
+    "and a test pins RTA real / FTA multiplied"
+has "$J/FF4PlayerActivity.kt" 'postDelayed(this, 1_000)' "updated once a second"
+has "$J/FF4PlayerActivity.kt" 'REGION_WRAM, 0x1000, 0x900' \
+    "IGT read from the ROM's own clock bytes (window also covers battle id and objectives)"
+has "$J/FF4PlayerActivity.kt" 'igtFromClockBytes' \
+    "decoded as the measured 24-bit second counter"
+hasnot "$J/FF4PlayerActivity.kt" 'igtFromWram' \
+    "not decoded as separate second/minute/hour fields"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4RaceClock.kt 'igtIsLive' \
+    "the ROM clock is shown only once it actually runs"
+has core/src/test/kotlin/com/freeenterprise/ff4/Ff4RaceClockTest.kt 'decodesTheClockAsATotalSecondCounter' \
+    "and a test pins the measured layout"
+has "$J/FF4PlayerActivity.kt" 'raceClock.onHidden' \
+    "the clock stops only when the app is left"
+has "$J/FF4PlayerActivity.kt" 'Ff4Action.RESET_RACE_CLOCK ->' \
+    "an explicit row starts a new attempt"
+hasnot "$J/FF4PlayerActivity.kt" 'fun onHidden' "no hidden reset hook"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4RaceClock.kt 'fun elapsedMs' \
+    "the clock is a portable state machine"
+has core/src/test/kotlin/com/freeenterprise/ff4/Ff4RaceClockTest.kt 'pausedTimeStillCounts' \
+    "and a test pins that pausing does not stop it"
+has core/src/main/kotlin/com/freeenterprise/ff4/Ff4Rows.kt 'Reset clock' \
+    "the pause menu can start a new attempt"
+
+# FlagSession is read by generation and by the next editor visit, and the engine
+# round-trip that writes it is debounced and asynchronous: publishing only there made a
+# just-enabled flag vanish if the player backed out within that window.
+has "$J/FF4FlagEditorActivity.kt" 'publishRequestedFlags()' \
+    "edits are published without waiting for the engine"
+has "$J/FF4FlagEditorActivity.kt" 'FlagSession.setFlags(m.rebuildFlagList().joinToString' \
+    "the published value is the model's own requested list"
+has "$J/FF4FlagEditorActivity.kt" 'override fun onPause' \
+    "leaving the editor republishes, so nothing pending is lost"
+has "$J/FF4FlagEditorActivity.kt" 'if (isFinishing || isDestroyed)' \
+    "a late engine answer cannot touch a finished screen"
+has "$J/FF4FlagEditorActivity.kt" 'seen.add(c.flag)' \
+    "category counts count distinct flags, not controls"
+
+# An engine can accept a flag and silently drop it (4.6.0-Golbez's flagspec drops
+# Cstart:not_* next to an inclusion), so the app compares what was asked for with what
+# the built ROM says it contains and names the difference on both screens.
+has app/src/main/python/fe_bridge.py "dropped = lost_flags(" \
+    "the bridge diffs requested flags against the engine's result"
+has app/src/main/python/fe_bridge.py 'requested_flags, FreeEnt.FlagSet(build_output.flags).get_list()' \
+    "and takes the built ROM's own flag string as the authority"
+has app/src/main/python/fe_bridge.py "'dropped_flags': dropped" "the difference is reported to the caller"
+has app/src/main/python/fe_bridge.py "if dropped:" "and warns that the seed was built without them"
+has "$J/FF4FlagEditorActivity.kt" 'this engine cannot apply' \
+    "the editor names flags the engine cannot represent"
+has "$J/FF4GenerateActivity.kt" 'engine ignored' \
+    "the result screen names flags the seed does not contain"
+has "$J/FF4FlagEditorActivity.kt" 'Loading flags' \
+    "the editor says so instead of drawing empty flags while decoding"
+has "$J/FF4FlagEditorActivity.kt" 'refreshCategoryCounts' \
+    "category counts are kept current"
+
+# Engine selection must never be inherited accidentally: a fresh seed starts on the
+# default engine, the base menu puts it back, and generation refuses to fall back to
+# Gale when the selected engine is unusable.
+has "$J/Engines.kt" 'fun selectedOrNull'      "the engine lookup can refuse"
+has "$J/Engines.kt" 'fun resetToDefault'      "there is one way back to the default"
+# Golbez is bundled, deliberate, and introduced once.
+has "$J/Engines.kt" 'val note:' "each engine explains itself in the picker"
+has "$J/FF4GenerateActivity.kt" 'subtitle = engine.note' "the picker shows that note"
+has "$J/FF4GenerateActivity.kt" 'golbezIntroSeen' "the fork is introduced the first time it is chosen"
+has "$J/EditorPrefs.kt" 'golbez_intro_seen' "and remembered as introduced"
+has "$J/FF4MainActivity.kt" 'Engines.resetToDefault(this)' \
+    "the base menu resets the engine"
+has "$J/FF4GenerateActivity.kt" 'Engines.resetToDefault(this)' \
+    "a completed seed resets the engine"
+has "$J/FF4GenerateActivity.kt" 'Engines.selectedOrNull(this)' \
+    "generation validates the selected engine"
+hasnot "$J/FF4GenerateActivity.kt" 'Engines.byId(EditorPrefs.engine(this)).id' \
+    "generation never resolves the selection through byId's Gale fallback"
+has "$J/EditorPrefs.kt" 'getString(KEY_ENGINE, Engines.gale.id)' \
+    "the stored default is the Gale engine, referenced not spelled"
+hasnot "$J/FF4GenerateActivity.kt" 'Outside the validated surface' \
+    "no warning for Golbez pools any more"
+# The fork's canonical build is quickstart ("Quickstart: yes" in its lock spec);
+# the vanilla boot runs the pregame naming screen, which draws the starting
+# character from a stale embedded sheet the lock does not cover.
+has app/src/main/python/fe_bridge.py "metaconfig.get('quickstart')" \
+    "the bridge accepts the quickstart build option"
+# Quickstart skips the pregame screen, and the fork initialises its character
+# expansion there; forcing it leaves the party on vanilla actor data (FuSoYa's
+# battle sprite, wrong palettes, mini field sprite). The fork's tool does not pass it.
+hasnot "$J/FF4GenerateActivity.kt" '"quickstart":true' "golbez builds do NOT skip the pregame screen"
+has "$J/FF4GenerateActivity.kt" 'native_env'            "golbez builds still use the fork's own environment"
 
 echo "Desktop handlers"
 # A lateinit handler whose assignment was deleted by a bulk edit fails only when the

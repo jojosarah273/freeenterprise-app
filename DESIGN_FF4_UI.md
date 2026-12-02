@@ -417,3 +417,85 @@ so that asset must stay bundled regardless.
 
 Not to be confused with `Ekeep:doors` ("Preserve TrapDoor fights"), which is an
 ordinary encounter option and is **kept**.
+
+## Navigation: anchors, not a history stack
+
+The menus used to behave like a stack: every screen pushed onto the previous one, and Back
+popped one. That made a normal journey tedious to undo:
+
+```
+main -> seeds -> seed actions -> generate -> play        (Back x4 to get out)
+```
+
+Screens now declare the **anchor** they belong to, and returning collapses the chain to it:
+
+```
+main
+├── Play Free Enterprise  ->  seed list
+│                              └── seed actions  (Back -> seed list)
+│                                    ├── Manage Save      (Back -> seed actions)
+│                                    ├── Generate        (Back -> seed list)
+│                                    └── Play            (exit -> seed list)
+└── Generate Seed          ->  generate screen (Back -> main)
+```
+
+`FF4Nav.returnTo(anchor)` is set by the screen that goes deeper and consumed by the screen that
+resumes, so Generate and Play always put the player back on the seed list rather than on the
+action menu they were launched from. It is one value, not a stack: anything else would be the
+same history problem reshaped.
+
+Within a screen, the layers that genuinely nest (seed actions, Manage Save, flag editor
+categories and sections) still pop one at a time - that hierarchy is real.
+
+## Generate never rebuilds a menu you have opened
+
+The Generate screen answers asynchronously twice: the engine has to be unpacked, and the flags
+have to be validated. Drawing the list again when those answers arrive is what reset the menu
+underneath the player - you would open the engine picker or a preset, and the list underneath
+would be rebuilt a moment later.
+
+`refresh()` now only ever updates the **root layer**:
+
+```kotlin
+if (menuLayer != "main") return
+```
+
+so a late answer can never disturb a layer the player has opened; the fresh rows are there when
+they come back to it. The status line still says "Loading flags…" while the first validation is
+in flight, which is honest without blocking anything.
+
+**A boot gate was tried first and removed.** It hid the menu behind a "Loading engine and
+flags…" note until the engine and the first validation had both answered. That made the screen
+wait for the engine before it could do anything - the first version started the validation only
+after the gate opened, so each waited for the other and the screen never loaded, and a build went
+out with exactly that. Even fixed, gating on the engine put a dependency in front of generation
+itself. Nothing now stands between opening the screen and generating a seed.
+
+## Two regressions from the boot-gate work, and the rule they broke
+
+**The Generate screen drew no rows.** `menuLayer` is `""` until the first `submitMenu`, but the
+"don't rebuild a sub-layer" guard tested `menuLayer != "main"` and returned on the empty value -
+so the very first draw was skipped. The screen showed only its default status line ("Flags: none
+yet …") with no rows at all, which made the flag editor unreachable. The guard now reads
+
+```kotlin
+if (menuLayer.isNotEmpty() && menuLayer != "main") return
+```
+
+and an invariant forbids going back to the unconditional form.
+
+**A Golbez flagset was validated by Gale.** Removing the gate was done with a pattern-based block
+deletion that also took `onResume` - and with it `FlagSession.engineOverride()`, the handoff that
+switches the selected engine to the seed's own. Without it `Conly:golbez` was read by the Gale
+engine's spec, which has no such flag, and the screen reported "invalid flags: Conly:golbez".
+Measured, on the same string: Golbez's engine canonicalises it to `Crelaxed/only:golbez`, Gale
+rejects it.
+
+The handoff now lives in one `applyEngineHandoff()` called from **both** `onCreate` and
+`onResume`, because the engine-unpack callback can answer before `onResume` runs and then the
+first validation would still use the previous engine. Two invariants guard it: `onResume` must
+exist, and the handoff must be called from `onCreate`.
+
+The lesson repeated from earlier in the project: bulk deletions by pattern silently remove
+neighbouring code. The diff against a known-good build is now part of the check for any file
+touched this way.

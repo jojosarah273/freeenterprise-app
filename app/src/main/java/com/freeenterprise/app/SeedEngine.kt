@@ -22,7 +22,45 @@ class SeedEngine(private val context: Context, private val onResult: (String) ->
 
     val extDir: File = File(context.filesDir, "python_ext")
     val romsDir: File = File(context.filesDir, "roms")
-    val cacheDir: File = File(context.filesDir, "f4c_cache")
+    /**
+     * The f4c compile cache, one directory PER ENGINE.
+     *
+     * Sharing one cache between engines was the last thing that married them: a
+     * cache warmed by the gale engine perturbs the next golbez build in the same
+     * process, producing a different randomization stream for the same seed - proven
+     * by generating the fork author's canonical test ROM (seed GOLBTEST, canonical
+     * flags) after a gale build: shared cache -> different ROM; per-engine cache ->
+     * byte-identical (sha1 46bc0f2a...). Each engine now compiles into its own
+     * directory, so every build is exactly what that engine produces standalone.
+     */
+    fun cacheDirFor(engineId: String): File =
+        File(context.filesDir, "f4c_cache_" + Engines.byId(engineId).dirName)
+
+    val cacheDir: File get() = cacheDirFor(EditorPrefs.engine(context))
+
+    /**
+     * The engine Generate will use. Every bundled engine is extracted; the
+     * selected one is what the interpreter is pointed at.
+     */
+    fun selectedExtDir(): File = Engines.dir(context, EditorPrefs.engine(context))
+
+    /** The interpreter's current engine dir, so a switch reloads exactly once. */
+    private var pointedAt: String? = null
+
+    /**
+     * Points the interpreter at the selected engine. Switching engines in one
+     * process is two steps: repoint sys.path, then drop the cached FreeEnt/f4c
+     * modules (Chaquopy caches imports per process) - fe_bridge's reload_engine
+     * does the dropping and also purges both engines' __pycache__.
+     */
+    private fun pointBridgeAt(bridge: com.chaquo.python.PyObject) {
+        val path = selectedExtDir().absolutePath
+        bridge.callAttr("set_ext_path", path)
+        if (pointedAt != null && pointedAt != path) {
+            bridge.callAttr("reload_engine")
+        }
+        pointedAt = path
+    }
 
     /**
      * Unpacks the bundled randomizer engine into app storage.
@@ -32,26 +70,49 @@ class SeedEngine(private val context: Context, private val onResult: (String) ->
      * a new APK would never reach the device — the app would keep running the
      * engine extracted on first install (this bit us with the empty-chest bug).
      */
+    /**
+     * Unpacks every engine this build bundles.
+     *
+     * Each engine dir carries its own versionCode stamp, because "gale is fresh"
+     * says nothing about any other engine: the golbez build shipped after a dev
+     * build with the same versionCode, and the old single check then skipped the
+     * second engine entirely - selecting it led to a missing spec file that the
+     * editor surfaced as a clobbered message and a dead screen.
+     *
+     * Engines whose asset dir is not bundled in this build (production ships
+     * Gale alone) are skipped without failing: production never sees the extra
+     * work, and a dev APK that loses an asset still starts on Gale.
+     */
     fun ensureExtracted(onDone: () -> Unit, onError: (String) -> Unit) {
-        val marker = File(extDir, ".engine_version")
         val wanted = BuildConfig.VERSION_CODE.toString()
-        val upToDate = extDir.resolve("FreeEnt").exists() &&
-            extDir.resolve("f4c").exists() &&
-            marker.exists() &&
-            marker.readText().trim() == wanted
 
-        if (upToDate) {
+        fun stampOk(engine: Engines.Engine): Boolean {
+            val dir = Engines.dir(context, engine.id)
+            val marker = File(dir, ".engine_version")
+            return dir.resolve("FreeEnt").exists() &&
+                dir.resolve("f4c").exists() &&
+                marker.exists() &&
+                marker.readText().trim() == wanted
+        }
+
+        val bundled = Engines.all.filter { context.assets.list(it.assetDir) != null }
+        val stale = bundled.filter { !stampOk(it) }
+
+        if (stale.isEmpty()) {
             onDone()
             return
         }
         Thread {
             try {
-                // Wipe (removes stale sources *and* any __pycache__) then unpack.
-                extDir.deleteRecursively()
-                extractAssetDir("python_ext", extDir)
-                try {
-                    marker.writeText(wanted)
-                } catch (_: Exception) {
+                for (engine in stale) {
+                    // Wipe (removes stale sources *and* any __pycache__) then unpack.
+                    val dir = Engines.dir(context, engine.id)
+                    dir.deleteRecursively()
+                    extractAssetDir(engine.assetDir, dir)
+                    try {
+                        File(dir, ".engine_version").writeText(wanted)
+                    } catch (_: Exception) {
+                    }
                 }
                 onMain(onDone)
             } catch (e: Exception) {
@@ -89,7 +150,7 @@ class SeedEngine(private val context: Context, private val onResult: (String) ->
                 val result = synchronized(engineLock) {
                     val py = python()
                     val bridge = py.getModule("fe_bridge")
-                    bridge.callAttr("set_ext_path", extDir.absolutePath)
+                    pointBridgeAt(bridge)
                     bridge.callAttr("flags_from_list", joined).toString()
                 }
                 onMain { onValidation(result) }
@@ -108,7 +169,7 @@ class SeedEngine(private val context: Context, private val onResult: (String) ->
         synchronized(engineLock) {
             val py = python()
             val bridge = py.getModule("fe_bridge")
-            bridge.callAttr("set_ext_path", extDir.absolutePath)
+            pointBridgeAt(bridge)
             org.json.JSONObject(bridge.callAttr("reload_engine").toString())
                 .optString("status") == "ok"
         }
@@ -121,7 +182,7 @@ class SeedEngine(private val context: Context, private val onResult: (String) ->
         synchronized(engineLock) {
             val py = python()
             val bridge = py.getModule("fe_bridge")
-            bridge.callAttr("set_ext_path", extDir.absolutePath)
+            pointBridgeAt(bridge)
             val json = org.json.JSONObject(
                 bridge.callAttr("validate_flags", "Onone Kmain Pshop").toString()
             )
@@ -138,7 +199,7 @@ class SeedEngine(private val context: Context, private val onResult: (String) ->
                 val result = synchronized(engineLock) {
                     val py = python()
                     val bridge = py.getModule("fe_bridge")
-                    bridge.callAttr("set_ext_path", extDir.absolutePath)
+                    pointBridgeAt(bridge)
                     bridge.callAttr("check_flags", flags).toString()
                 }
                 onMain { onResult(result) }
@@ -156,7 +217,7 @@ class SeedEngine(private val context: Context, private val onResult: (String) ->
                 val result = synchronized(engineLock) {
                     val py = python()
                     val bridge = py.getModule("fe_bridge")
-                    bridge.callAttr("set_ext_path", extDir.absolutePath)
+                    pointBridgeAt(bridge)
                     bridge.callAttr("sanitize_flags", flags).toString()
                 }
                 onMain { onResult(result) }
@@ -189,7 +250,7 @@ class SeedEngine(private val context: Context, private val onResult: (String) ->
                 val result = synchronized(engineLock) {
                     val py = python()
                     val bridge = py.getModule("fe_bridge")
-                    bridge.callAttr("set_ext_path", extDir.absolutePath)
+                    pointBridgeAt(bridge)
                     bridge.callAttr("validate_flags", flags).toString()
                 }
                 onMain { onValidation(result) }
@@ -214,7 +275,7 @@ class SeedEngine(private val context: Context, private val onResult: (String) ->
                 val result = synchronized(engineLock) {
                     val py = python()
                     val bridge = py.getModule("fe_bridge")
-                    bridge.callAttr("set_ext_path", extDir.absolutePath)
+                    pointBridgeAt(bridge)
                     bridge.callAttr(
                         "generate",
                         flags,
@@ -222,7 +283,7 @@ class SeedEngine(private val context: Context, private val onResult: (String) ->
                         metaconfigJson,
                         RomStore.baseRomFile(context).absolutePath,
                         outDir,
-                        cacheDir.absolutePath,
+                        cacheDirFor(Engines.selected(context).id).absolutePath,
                         progressPath,
                     ).toString()
                 }

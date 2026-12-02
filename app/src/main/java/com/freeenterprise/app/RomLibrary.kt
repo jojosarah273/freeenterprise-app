@@ -24,6 +24,23 @@ data class SeedMeta(
     val seconds: Double,
     val created: Long,
     val lastPlayed: Long = 0L,
+    /**
+     * Best in-game finish time for this seed, in game seconds, or null if it has not been
+     * finished. Only a *faster* finish replaces it.
+     */
+    val igtSeconds: Long? = null,
+    /**
+     * Real time spent on this seed so far, in seconds, written whenever a session ends -
+     * finished or not. It is the race clock's cumulative total, so leaving and returning
+     * adds to it rather than replacing it.
+     *
+     * Kept alongside [ftaSeconds]: RTA is what the clock measured, FTA is the same time with
+     * fast-forward counted at its multiplier (the closest thing to "time it would have taken
+     * without fast-forward", which is what a competition measures).
+     */
+    val rtaSeconds: Long? = null,
+    /** Real time with fast-forward expanded to its rate; what the seed list shows. */
+    val ftaSeconds: Long? = null,
     /** File name of this session's battery save, kept in FF4_FE beside the ROM. */
     val saveName: String? = null,
     /**
@@ -33,6 +50,9 @@ data class SeedMeta(
      * and live memory only says which chests are *open*, not which hold key items.
      * Only the location is ever displayed.
      */
+    /** Which bundled engine built this seed (Engines.id), for labelling and for
+     *  "New seed with these flags", which must regenerate on the same engine. */
+    val engine: String = "gale",
     val keyItems: List<Pair<String, String>> = emptyList(),
     /**
      * Key items this seed has been *seen* to hold, so the tracker keeps them
@@ -55,6 +75,10 @@ data class SeedMeta(
         put("seconds", seconds)
         put("created", created)
         put("last_played", lastPlayed)
+        igtSeconds?.let { put("igt_seconds", it) }
+        rtaSeconds?.let { put("rta_seconds", it) }
+        ftaSeconds?.let { put("fta_seconds", it) }
+        put("engine", engine)
         if (saveName != null) put("save_name", saveName)
         if (seenKeyItems.isNotEmpty()) {
             put("seen_key_items", JSONArray().apply { seenKeyItems.forEach { put(it) } })
@@ -83,6 +107,13 @@ data class SeedMeta(
                 seconds = o.optDouble("seconds", 0.0),
                 created = o.optLong("created"),
                 lastPlayed = o.optLong("last_played"),
+                igtSeconds = if (o.has("igt_seconds")) o.optLong("igt_seconds") else null,
+                // Written by toJson since 0.1.27; without these reads the library showed nothing
+                // even though both values were sitting in the file.
+                rtaSeconds = if (o.has("rta_seconds")) o.optLong("rta_seconds") else null,
+                ftaSeconds = if (o.has("fta_seconds")) o.optLong("fta_seconds") else null,
+                // Old metadata has no engine field; those seeds were all Gale.
+                engine = if (o.has("engine")) o.optString("engine") else "gale",
                 saveName = if (o.has("save_name")) o.optString("save_name") else null,
                 keyItems = buildList {
                     val arr = o.optJSONArray("key_items") ?: return@buildList
