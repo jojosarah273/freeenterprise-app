@@ -126,3 +126,64 @@ miss issue.
 3. **Ask him to rebase onto Gale 4.7.** He maintains `galeswift-470` as the integration branch
    already; a rebase of `scythe-changes` onto it would make all 78 adoptable in one move - and
    would surface the `zsickday` work if it exists.
+
+## Why his flags must not be added to our Gale engine
+
+The first diff compared spellings, and that was too generous. Comparing by **internal slug** - the
+name the engine code actually tests - shows most of his "new" flags are our flags under their old
+names, because `scythe-changes` predates Gale's family renames.
+
+| His flag | Ours | Slug |
+| --- | --- | --- |
+| `-agility:750formula` | `A750formula` | `formula_agility` |
+| `-agility:vanilla` | `Avanilla` | `vanilla_agility` |
+| `-exp:crystalbonus` | `Xcrystalbonus` | `experience_crystal_bonus` |
+| `-exp:noboost` | `Xnoboost` | `experience_no_boost` |
+| `-exp:split` | `Xsplit` | `experience_split` |
+| `-fusoya:omnimage` | `Fomnimage` | `add_spells_fusoya` |
+| `-fusoya:sequential_p` | `Fsequential:p` | `sequential_p_fusoya` |
+| `-z:phaseshift` | `Zphaseshift` | `z_random_phases` |
+| `-z:vanillasprite` | `Znocosplay` | `vanilla_z` |
+| `-z:whichbang` | `Zwhichbang` | `z_random_bigbangs` |
+| `Cj:abilities` | `Cabilities:j` | `japanese_abilities` |
+| `Cj:spells` | `Cspells:j` | `japanese_spells` |
+| `-vanilla:growup` | `-call:vanillagrowup` | `vanilla_dwarf_summons` |
+| `Bremove:kaipo_slot` | `Bremove:officer_slot` | `no_officer_slot` |
+
+Counting the rest the same way - `-exp:geometric0` is our `Xgeometric:0`, `-agility:anchor27` is our
+`Aanchor:27`, and so on - **65 of his 72 differing flags already exist in our spec**. Adding them
+would define the same slugs twice.
+
+### The seven that are not duplicates
+
+| Flag | State in our engine |
+| --- | --- |
+| `-z:chaos` | the `.f4c` script ships, but the Python that would select it does not: slug `z_chaos_script` appears nowhere in our bundle |
+| `-z:lavosshell` | same, `z_random_scripts` absent |
+| `-z:physical` | same, `z_physical_script` absent |
+| `-z:physmag` | same, `z_physical_or_magical_script` absent |
+| `Bremove:kqe_slot` | slug `no_kq_eblan_slot` not in our spec (we expose boss restriction differently) |
+| `Omode:dkmatter` | a variant spelling of our `Omode:dkmatter5..45` |
+| `-exp:objectivebonus:num` (and friends) | our `Xobjectivebonus:num` |
+
+So the only capability genuinely absent is **selecting a randomized Zeromus script** - and even
+there, the script bodies are already in our bundle and only the plumbing to choose them is missing.
+
+### Why "just add them" would break Gale
+
+1. **Duplicate slugs.** 65 definitions would collide with existing ones. The spec compiler is strict
+   about collisions, and silently taking one of two definitions is worse than failing.
+2. **The binary flag layout changes.** Flags are encoded into a bitfield whose assignments come from
+   the compiled spec. Recompiling - which any flag change requires - reassigns bits, so every
+   existing seed's `binary_flags` string stops describing the same thing. Seeds are reproduced from
+   those strings; a stale one would generate a different ROM.
+3. **Our engine is bundled, not versioned per seed.** A seed records the *engine id* (`gale`), not a
+   version. Changing the bundled Gale spec therefore changes what "regenerate this seed" means for
+   seeds already in someone's library - the exact thing the app promises to keep stable.
+4. **The lock verification assumes reproducibility.** The Golbez lock compares built ROMs against a
+   manifest of regions; anything that shifts the compiled patch layout has to be re-verified and the
+   manifest regenerated.
+
+So the port is not a port. If Zeromus script randomization is wanted, it is a **new engine version**:
+add the four selectors and their plumbing, recompile the spec, bump the engine's version, regenerate
+and re-verify the lock, and ship it as a separate engine that old seeds do not silently inherit.
