@@ -400,14 +400,13 @@ class FF4MainActivity : FF4MenuActivity() {
             submitMenu("notes", listOf(FF4Menu.Item("Back"))) { checkForUpdates() }
             return
         }
-        setStatus("What's new in v${release.version}", FF4Theme.WHITE)
-        setHint("A  Select      B  Back")
-        val rows = lines.map { FF4Menu.Item(it, "") } + FF4Menu.Item("Back", "to the update")
-        submitMenu("notes", rows) { i ->
-            // Every row is a place to scroll to; selecting one keeps it there, and the last
-            // row leaves the notes.
-            if (i == rows.lastIndex) checkForUpdates() else setHint("A  Select      B  Back")
-        }
+        // A blue FF4 window, not rows and not a browser: the notes scroll inside the same
+        // window chrome every other screen uses.
+        com.freeenterprise.app.ff4ui.FF4NotesDialog(
+            this,
+            "What's new in v${release.version}",
+            lines.joinToString("\n"),
+        ).show()
     }
 
     private fun downloadAndInstall(release: ReleaseInfo, asset: ReleaseAsset) {
@@ -645,22 +644,14 @@ class FF4MainActivity : FF4MenuActivity() {
         )
         setHint("A  Select      B  Back")
         submitMenu("settings", listOf(
-                FF4Menu.Item("Interface", if (ff4) "FF4 style" else "Classic"),
                 FF4Menu.Item("Appearance", "colors & size"),
-                FF4Menu.Item("Open classic UI now", ""),
                 FF4Menu.Item("Share diagnostics log", "freeenterprise.log"),
                 FF4Menu.Item("Back", ""),
             )) { i ->
             when (i) {
-                0 -> {
-                    val nowFf4 = EditorPrefs.uiMode(this) != EditorPrefs.UI_CLASSIC
-                    EditorPrefs.setUiMode(this, if (nowFf4) EditorPrefs.UI_CLASSIC else EditorPrefs.UI_FF4)
-                    showSettings()
-                }
-                1 -> EditorSettingsDialog.show(this) { }
-                2 -> startActivity(Intent(this, MainActivity::class.java))
-                3 -> shareLog()
-                4 -> showMainMenu()
+                0 -> EditorSettingsDialog.show(this) { }
+                1 -> shareLog()
+                2 -> showMainMenu()
             }
         }
     }

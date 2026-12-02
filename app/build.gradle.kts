@@ -31,8 +31,8 @@ android {
         // A test build can override both without editing this file, so a hand-built
         // APK is identifiable and can install over the published one:
         //   ./gradlew :app:assembleRelease -PfeVersionCode=56 -PfeVersionName=0.1.25-dev.1929
-        versionCode = (project.findProperty("feVersionCode") as String?)?.toInt() ?: 57
-        versionName = (project.findProperty("feVersionName") as String?) ?: "0.1.27"
+        versionCode = (project.findProperty("feVersionCode") as String?)?.toInt() ?: 58
+        versionName = (project.findProperty("feVersionName") as String?) ?: "0.2-beta"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

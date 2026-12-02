@@ -19,7 +19,7 @@ telemetry of any kind.
 <!-- BEGIN GENERATED -->
 ## This build
 
-- **Version** `0.1.27` (versionCode `57`) — Android
+- **Version** `0.2-beta` (versionCode `58`) — Android
 - **Tests** 147 unit tests across `:core` and `:desktop`, plus the invariant
   suite that guards behaviours this project has broken before (`scripts/check_invariants.sh`)
 
@@ -35,6 +35,7 @@ telemetry of any kind.
 - [`RACE_CLOCK_THEORY.md`](RACE_CLOCK_THEORY.md) — the three clocks (IGT, FTA, RTA) and what each one means
 - [`ENGINE_FAIL_STATES.md`](ENGINE_FAIL_STATES.md) — what can go wrong at generation time, and how the app says so
 - [`GOLBEZ_STATUS.md`](GOLBEZ_STATUS.md) — the Golbez engine: every measured claim, and the audit trail
+- [`RELEASE_NOTES_0.2-beta.md`](RELEASE_NOTES_0.2-beta.md) — what this release is, in plain language
 - [`COMMUNITY_IDEAS.md`](COMMUNITY_IDEAS.md) — where the app fits in the FF4FE community, and what to build next
 - [`RELEASING.md`](RELEASING.md) — how a release is cut
 <!-- END GENERATED -->

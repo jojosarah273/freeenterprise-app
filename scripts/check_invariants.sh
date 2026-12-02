@@ -23,7 +23,12 @@ has "$J/AppInstaller.kt" 'packageInstaller' "the APK is committed to an installe
 has "$J/AppInstaller.kt" 'canRequestPackageInstalls' "the install permission is checked"
 has "$J/FF4MainActivity.kt" 'pendingUpdate' "a download waiting on permission is remembered"
 has "$J/FF4MainActivity.kt" 'Restart now' "and the player is offered the restart"
-has "$J/FF4MainActivity.kt" 'showReleaseNotes' "release notes are shown in the menu"
+has "$J/FF4MainActivity.kt" 'showReleaseNotes' "release notes are shown in the app"
+has "$J/ff4ui/FF4NotesDialog.kt" 'FF4Window' "in an FF4 blue window"
+has "$J/ff4ui/FF4NotesDialog.kt" 'ScrollView' "that scrolls, because notes are long"
+# Settings is the newcomer's page: appearance and the log, nothing about interfaces.
+hasnot "$J/FF4MainActivity.kt" 'Open classic UI now' "the classic-UI switch is gone from Settings"
+hasnot "$J/FF4MainActivity.kt" 'FF4Menu.Item("Interface"' "and so is the interface row"
 has "$J/FF4MainActivity.kt" 'Ff4ReleaseNotes.lines' "rendered from the release body, not a web page"
 has core/src/main/kotlin/com/freeenterprise/ff4/Ff4ReleaseNotes.kt 'fun lines' \
     "the markdown flattener is a tested core function"

@@ -25,6 +25,7 @@ DOCS = [
     ("RACE_CLOCK_THEORY.md", "the three clocks (IGT, FTA, RTA) and what each one means"),
     ("ENGINE_FAIL_STATES.md", "what can go wrong at generation time, and how the app says so"),
     ("GOLBEZ_STATUS.md", "the Golbez engine: every measured claim, and the audit trail"),
+    ("RELEASE_NOTES_0.2-beta.md", "what this release is, in plain language"),
     ("COMMUNITY_IDEAS.md", "where the app fits in the FF4FE community, and what to build next"),
     ("RELEASING.md", "how a release is cut"),
 ]
